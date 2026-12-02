@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v294.html | 修复空备注/尾号彻底清除；尾号回退屏蔽；相对分钟预约自动BOOK -->
+<!-- VERSION: FloraConsole_v305.html | 时间容差±1分钟；理疗师队列轮转阈值>¥60；预约与真实订单独立保存 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v294">
+<meta name="flora-console-version" content="v304">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -632,7 +632,12 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .turn-queue-strip.queue-primary-strip{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;align-items:stretch}
 .turn-queue-strip.queue-primary-strip .turn-queue-chip{flex:0 1 96px;min-width:76px;max-width:116px}
 .turn-queue-strip.queue-primary-strip .queue-out-divider{flex:0 0 24px}
-.turn-queue-chip{flex:0 0 auto;min-width:68px;max-width:116px;padding:6px 9px;border:1px solid rgba(0,0,0,.15);border-radius:8px;color:#475467;text-align:center;line-height:1.15;box-shadow:0 1px 2px rgba(15,23,42,.10)}
+.turn-queue-chip{position:relative;flex:0 1 96px;min-width:76px;max-width:116px;width:auto;height:56px;min-height:56px;max-height:56px;box-sizing:border-box;padding:7px 5px 6px;border:1px solid rgba(0,0,0,.15);border-radius:8px;color:#475467;text-align:center;line-height:1.15;box-shadow:0 1px 2px rgba(15,23,42,.10);display:flex;flex-direction:column;justify-content:center;gap:3px;overflow:hidden}
+.turn-queue-chip .queue-rank{position:absolute;top:3px;left:3px;z-index:2;font-size:13px;line-height:1;font-weight:800;color:#1f2937;text-shadow:0 1px 0 rgba(255,255,255,.85);pointer-events:none}
+.turn-queue-chip strong{display:block;max-width:100%;font-size:12px;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750}
+.turn-queue-chip small{display:block;max-width:100%;font-size:9px;color:inherit;opacity:.92;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.turn-queue-chip .queue-mapping{font-size:9px;opacity:.88;margin-top:-1px}
+.turn-queue-chip .queue-state{padding-top:1px}
 .turn-queue-chip[role="button"]{cursor:pointer}
 .turn-queue-chip strong{display:block;font-size:12px;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750}
 .turn-queue-chip small{display:block;font-size:9px;color:inherit;opacity:.92;font-weight:600;margin-top:3px;white-space:nowrap}.turn-queue-chip .queue-book-line{white-space:normal;line-height:1.2;margin-top:4px}
@@ -784,7 +789,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <div class="card">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>使用说明书</div>
-      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v294</span>
+      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v304</span>
     </div>
     <div class="card-body">
       <div class="parse-help help-tab">
@@ -829,7 +834,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           </div>
           <div class="parse-help-section">
             <div class="parse-help-title">5. 41号店理疗师队列</div>
-            <div>店铺编号4映射显示为「41号店」，内部编号仍是4。名单读取最近72小时真实订单；店铺归属参考最近168小时真实订单。book预约和已取消订单不进入队列。正常轮转按最近符合条件的实际接单时间排列；通常金额大于50的订单参与轮转，白班09:00前订单不改变当天轮转。</div>
+            <div>店铺编号4映射显示为「41号店」，内部编号仍是4。名单读取最近72小时真实订单；店铺归属参考最近168小时真实订单。book预约和已取消订单不进入队列。正常轮转按最近符合条件的实际接单时间排列；41号店金额必须大于70的订单才参与轮转；其它店铺沿用原有金额门槛，白班09:00前订单不改变当天轮转。</div>
             <div>色块状态：绿色表示正在服务，蓝色表示有未来预约，灰色表示空闲/没有近期轮转订单；「Break」区域中的人员不参加正常队列；临时 Out 人员仍留在原队列位置。点击正常队列色块会填入 <code>set 姓名 out</code> 临时 Out；点击 Break 色块会填入 <code>set 姓名 in</code> 召回。临时 Out 保持原队列位置并显示60分钟倒计时。</div>
             <div>点击色块只填入命令，不执行。按 Ctrl+T 查看调整预览，确认目标和位置无误后按 Ctrl+Enter 执行。</div>
           </div>
@@ -861,6 +866,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           <div class="parse-help-section">
             <div class="parse-help-title">8. chart 统计图命令</div>
             <div><strong>理疗师最近N天折线图：</strong><code>chart 7 truda</code>；多位理疗师用逗号分隔，例如 <code>chart 7 truda,ella o</code>。天数范围1～365，末尾 <code>o</code> 按订单数，<code>m</code> 按金额。</div>
+            <div><strong>休息日统计：</strong><code>chart holiday truda</code> 查询单人最近30个完整自然日休息天数；<code>chart holiday</code> 查询全部理疗师，按休息天数从高到低排列。按每天09:00～21:30是否有有效订单判断。</div>
             <div><strong>日期范围排名柱图：</strong><code>chart 10-1 10-31</code>；加店铺编号只统计该店，例如 <code>chart 10-1 10-31 4 o</code>。</div>
             <div><strong>标记统计：</strong><code>chart h 11-1 11-10</code>；蜂蜜图按 h 的实际瓶数累计（如 <code>hhh</code> 计3瓶），也可组合标记，例如 <code>chart yv 11-2 11-12 7</code>。末尾可指定店铺编号。</div>
             <div>图表排除 book 预约和已取消订单；价格未知订单计入订单数，不计入金额。日期范围包含首尾日期；未写年份时按当前年份解释，跨年范围自动识别。</div>
@@ -892,7 +898,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           <div class="parse-help-section">
             <div class="parse-help-title">12. 录入区快捷操作与键盘快捷键</div>
             <div>录入框下方快捷命令依次包括：工作计数、完整订单、确认订单、过期清理、蜂蜜统计、今天预约、近期预约。工作计数统计今天09:30至当前时间的订单；查询结果显示在录入区下方，列表更新或翻页时保持当前浏览位置，不会主动跳回输入框；完整订单只把 <code>7 names,1,250,60,备注,5678v,1330</code> 填入 textarea，供修改后解析；确认订单只显示真实待确认清单，勾选后按 Ctrl+Enter 执行；过期清理显示预约清单；今天预约查询当天全部预约，近期预约查询当前时刻之后尚未开始的预约。</div>
-            <div><code>Ctrl+T</code> 解析/预览；<code>Ctrl+Enter</code> 复制当前命令并执行已解析、已勾选的项目；<code>Ctrl+C</code> 清空输入框。</div>
+            <div><code>Ctrl+T</code> 或点击解析订单：复制非空输入到剪贴板、解析并清空输入框；<code>Ctrl+Enter</code> 只执行已解析、已勾选的项目，不操作输入框或剪贴板；<code>Ctrl+C</code> 清空输入框。</div>
             <div><code>Ctrl+A</code> 录入；<code>Ctrl+W</code> 趋势；<code>Ctrl+L</code> 明细；<code>Ctrl+X</code> 理疗室；<code>Ctrl+D</code> 今日概览；<code>Ctrl+Q</code> 理疗师统计；<code>Ctrl+E</code> Excel折线图；<code>Ctrl+H</code> 或 <code>Ctrl+Alt+H</code> 打开本说明书。</div>
             <div><code>Ctrl+1</code> 折叠/展开今天要处理；<code>Ctrl+2</code> 折叠/展开预约队列；<code>Ctrl+3</code> 折叠/展开41号店理疗师队列。</div>
             <div><code>Ctrl+,</code> 前一天；<code>Ctrl+.</code> 后一天；<code>Ctrl+M</code> 回到今天；<code>Ctrl+[</code>/<code>Ctrl+]</code> 调整解析日期。</div>
@@ -1086,7 +1092,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           </div>
           <div class="form-actions">
             <button class="btn btn-outline" onclick="clearParseWorkspace()">清空[C]</button>
-            <button class="btn btn-primary" onclick="parseMessages()">
+            <button class="btn btn-primary" onclick="copyParseInputAndParse()">
               解析订单[T]
             </button>
           </div>
@@ -1507,6 +1513,24 @@ function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(
 function formatDate(d){ const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
 function todayStr(){ return formatDate(new Date()); }
 
+// v298：有效序号的真实订单时间容差。按分钟粒度比较，当前分钟前后各1分钟均视为真实订单。
+function isWithinRealOrderMinuteTolerance(targetDate,timeValue,now=new Date()){
+  const raw=String(timeValue||'').trim();
+  let hh='',mm='';
+  if(/^\d{1,2}:\d{2}$/.test(raw)){[hh,mm]=raw.split(':');}
+  else if(/^\d{3}$/.test(raw)){hh=raw.slice(0,1);mm=raw.slice(1);}
+  else if(/^\d{4}$/.test(raw)){hh=raw.slice(0,2);mm=raw.slice(2);}
+  else return false;
+  const h=Number(hh),m=Number(mm);
+  if(!Number.isInteger(h)||!Number.isInteger(m)||h<0||h>23||m<0||m>59)return false;
+  const date=String(targetDate||'').trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+  const [y,mo,d]=date.split('-').map(Number);
+  const orderMinute=new Date(y,mo-1,d,h,m,0,0).getTime();
+  const currentMinute=new Date(now.getFullYear(),now.getMonth(),now.getDate(),now.getHours(),now.getMinutes(),0,0).getTime();
+  return Number.isFinite(orderMinute)&&Math.abs(orderMinute-currentMinute)<=60000;
+}
+
 function formatTime(t){
   if(!t) return '--:--';
   if(t.length===4) return t.slice(0,2)+':'+t.slice(2);
@@ -1684,7 +1708,7 @@ function completeManualQueueMoveForOrder(order,isNewActualOrder=false){
 function getTherapistQueueSnapshot(now=new Date()){
   const rosterCutoff=now.getTime()-72*60*60*1000;
   const shopCutoff=now.getTime()-168*60*60*1000;
-  const roster=new Map(),lastShop=new Map(),lastQualifying=new Map(),shopOrderHistory=new Map(),latestActualOrder=new Map();
+  const roster=new Map(),lastShop=new Map(),lastQualifying=new Map(),shopOrderHistory=new Map(),latestActualOrder=new Map(),latestShopOrderAmount=new Map(),latestShopOrderAt=new Map();
   orders.forEach(o=>{
     if(!isQueueActualOrder(o))return;
     const dt=queueOrderDateTime(o);if(!dt)return;
@@ -1695,6 +1719,8 @@ function getTherapistQueueSnapshot(now=new Date()){
     const historyKey=`${key}|||${shopCode}`;
     if(!shopOrderHistory.has(historyKey))shopOrderHistory.set(historyKey,[]);
     shopOrderHistory.get(historyKey).push(dt);
+    const latestShopAt=latestShopOrderAt.get(historyKey);
+    if(!latestShopAt||dt>=latestShopAt){latestShopOrderAt.set(historyKey,dt);latestShopOrderAmount.set(historyKey,Number(o.amount));}
     if(dt.getTime()>=rosterCutoff){
       const prev=roster.get(key);
       if(!prev||dt>prev.dt)roster.set(key,{key,name,dt,shopCode});
@@ -1704,10 +1730,11 @@ function getTherapistQueueSnapshot(now=new Date()){
       if(!prev||dt>prev.dt)lastShop.set(key,{shopCode,dt,name});
     }
     const amount=Number(o.amount);
-    // 正常轮转仍沿用金额>50的正式订单；白班从09:00开始计算。
+    // v305：41号店正常轮转仅限金额>70的正式订单；其它店铺沿用>60；白班从09:00开始计算。
+    const queueAmountThreshold=String(o.shopCode)==='4'?70:60;
     const todayKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
     const isMorningExcluded=String(o.date||'')===todayKey && (dt.getHours()*60+dt.getMinutes())<540;
-    if((Number.isFinite(amount)&&amount>50&&!isMorningExcluded)||o.queueForceTurn){
+    if(Number.isFinite(amount)&&amount>queueAmountThreshold&&!isMorningExcluded){
       const prev=lastQualifying.get(key);
       if(!prev||dt>prev.dt)lastQualifying.set(key,{dt,name,shopCode,amount,forced:!!o.queueForceTurn});
     }
@@ -1757,7 +1784,8 @@ function getTherapistQueueSnapshot(now=new Date()){
     const todayKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
     const latestShopOrderDate=`${latestShopOrder.getFullYear()}-${String(latestShopOrder.getMonth()+1).padStart(2,'0')}-${String(latestShopOrder.getDate()).padStart(2,'0')}`;
     const latestShopOrderMinutes=latestShopOrder.getHours()*60+latestShopOrder.getMinutes();
-    const returnedAfterThreeDays=latestShopOrderDate===todayKey&&latestShopOrderMinutes>=540&&(!previousSameShopOrder||previousSameShopOrder.getTime()<latestShopOrder.getTime()-72*60*60*1000);
+    const latestShopAmount=Number(latestShopOrderAmount.get(`${key}|||${shopCode}`));
+    const returnedAfterThreeDays=latestShopOrderDate===todayKey&&latestShopOrderMinutes>=540&&(!previousSameShopOrder||previousSameShopOrder.getTime()<latestShopOrder.getTime()-72*60*60*1000)&&(String(shopCode)!=='4'||(Number.isFinite(latestShopAmount)&&latestShopAmount>70));
     const effectiveTurnAt=returnedAfterThreeDays?latestShopOrder:(turn?.dt||null);
     const tempOut=getTherapistQueueOutList(shopCode,false).find(person=>person&&person.key===key&&person.mode==='out');
     const expiresAt=tempOut?Date.parse(tempOut.expiresAt||''):NaN;
@@ -1939,20 +1967,23 @@ function renderTherapistQueueShopPanel(code,list,now=new Date(),compact=false){
   const active=list.filter(item=>!item.isOut);
   const out=list.filter(item=>item.isOut);
   const renderChip=(item,i,isOut)=>{
-    if(isOut)return `<div class="queue-break-person" role="button" tabindex="0" onclick="queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',true)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',true)}" title="点击填入Break召回命令"><strong>${escapeHtml(item.name)}</strong><small>Break</small><span class="queue-break-recall" aria-hidden="true">点击召回</span></div>`
+    if(isOut)return `<div class="queue-break-person" role="button" tabindex="0" onclick="queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',true)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',true)}" title="点击填入Break召回命令"><strong>${escapeHtml(item.name)}</strong><small>Break</small><span class="queue-break-recall" aria-hidden="true">点击召回</span></div>`;
     const busy=getTherapistBusyInfo(code,item.name,now);
     const booked=getTherapistNextBook(code,item.name,now);
     const cls=busy.busy?'busy':booked?'booked':item.lastTurnAt?'idle':'no-turn';
-    const busyRoomText=busy.rooms?.length?`服务中${busy.rooms.map(sequenceCircleNumber).join('')}`:'服务中';
-    const state=busy.busy?busyRoomText:booked?`预约 ${formatTime(booked.order.time)}`:item.lastTurnAt?`上次 ${item.lastTurnAt.toLocaleTimeString('zh-NZ',{hour:'2-digit',minute:'2-digit'})}`:'暂无>50订单';
-    const title=`${item.name}｜${busy.busy?busyRoomText:booked?'有预约':'空闲'}${booked?'｜预约 '+booked.order.date+' '+formatTime(booked.order.time):''}`;
-    const bookedLine=busy.busy&&booked?`<small class="queue-book-line">预约 ${escapeHtml(formatTime(booked.order.time))}</small>`:'';
+    const roomText=busy.rooms?.length?`〔${busy.rooms.join('、')}〕`:'';
+    let state=busy.busy?`服务中${roomText}`:booked?`预约 ${formatTime(booked.order.time)}`:item.lastTurnAt?`上次 ${item.lastTurnAt.toLocaleTimeString('zh-NZ',{hour:'2-digit',minute:'2-digit'})}`:'暂无>50订单';
+    if(busy.busy&&booked)state+=` · 预约 ${formatTime(booked.order.time)}`;
+    const title=`${item.name}｜${busy.busy?`服务中${roomText}`:booked?'有预约':'空闲'}${booked?'｜预约 '+booked.order.date+' '+formatTime(booked.order.time):''}`;
+    const mappedNickname=Object.entries(therapistMap).find(([nickname,canonical])=>queueNormalizeName(canonical)===queueNormalizeName(item.name))?.[0]||'';
+    const mappingText=mappedNickname?`${mappedNickname}（${item.name}）`:item.name;
+    const mappingLine=`<small class="queue-mapping" title="${escapeAttr(mappingText)}">${escapeHtml(mappingText)}</small>`;
     if(item.isTempOut){
       const seconds=Math.max(0,Math.ceil(((Number(item.expiresAt)||now.getTime())-now.getTime())/1000));
       const mm=String(Math.floor(seconds/60)).padStart(2,'0'),ss=String(seconds%60).padStart(2,'0');
-      return `<div class="turn-queue-chip queue-temp-out" role="button" tabindex="0" onclick="queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)}" title="临时 Out；再次执行 set ${escapeAttr(item.name)} out 可重新计时"><strong>${i+1}. ${escapeHtml(item.name)}</strong><small>OUT · ${mm}:${ss}</small></div>`;
+      return `<div class="turn-queue-chip queue-temp-out" role="button" tabindex="0" onclick="queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)}" title="临时 Out；再次执行 set ${escapeAttr(item.name)} out 可重新计时"><span class="queue-rank">${i+1}</span><strong>${escapeHtml(item.name)}</strong><small class="queue-state">OUT · ${mm}:${ss}</small>${mappingLine}</div>`;
     }
-    return `<div class="turn-queue-chip ${cls}" role="button" tabindex="0" onclick="queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)}" title="点击填入 set ${escapeAttr(item.name)} out；按 Ctrl+T 预览"><strong>${i+1}. ${escapeHtml(item.name)}</strong><small>${escapeHtml(state)}</small>${bookedLine}</div>`;
+    return `<div class="turn-queue-chip ${cls}" role="button" tabindex="0" onclick="queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();queueChipCommand('${String(code).replace(/'/g,"\\'")}','${escapeAttr(item.name)}',false)}" title="${escapeAttr(title)}；点击填入 set ${escapeAttr(item.name)} out；按 Ctrl+T 预览"><span class="queue-rank">${i+1}</span><strong>${escapeHtml(item.name)}</strong><small class="queue-state">${escapeHtml(state)}</small>${mappingLine}</div>`;
   };
   const activeHTML=active.map((item,i)=>renderChip(item,i,false)).join('');
   const outHTML=out.map((item,i)=>renderChip(item,i,true)).join('');
@@ -2998,6 +3029,74 @@ function renderMarkerRangeBarChart(startDate,endDate,shopCode,markers,startToken
   wrap.innerHTML=html;
 }
 
+// v304：新增 chart holiday [姓名] 休息日统计。
+// chart holiday [姓名]：统计最近30个完整自然日内，每位理疗师在09:00-21:30没有有效订单的日期。
+function holidayClockMinutes(value){
+  const raw=String(value??'').trim();let h,m;
+  if(/^\d{1,2}:\d{2}$/.test(raw)){[h,m]=raw.split(':').map(Number);}
+  else{
+    const digits=raw.replace(/\D/g,'');
+    if(digits.length===3){h=Number(digits.slice(0,1));m=Number(digits.slice(1));}
+    else if(digits.length===4){h=Number(digits.slice(0,2));m=Number(digits.slice(2));}
+    else return null;
+  }
+  if(!Number.isInteger(h)||!Number.isInteger(m)||h<0||h>23||m<0||m>59)return null;
+  return h*60+m;
+}
+function holidayCanonicalName(value){
+  const clean=String(value||'').replace(/book/ig,'').trim();
+  const key=normalizeChartTherapistName(clean);
+  if(!key)return '';
+  const mapped=Object.entries(therapistMap||{}).find(([nickname,standard])=>normalizeChartTherapistName(nickname)===key||normalizeChartTherapistName(standard)===key);
+  return String(mapped?.[1]||clean).trim();
+}
+function renderHolidayChart(requestedName=''){
+  const end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()-1); // 不把尚未结束的今天误算为休息日
+  const start=new Date(end);start.setDate(start.getDate()-29);
+  const startDate=formatDate(start),endDate=formatDate(end),dates=[];
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1))dates.push(formatDate(d));
+  const names=new Map();
+  const addName=name=>{const canonical=holidayCanonicalName(String(name||'').trim());const key=normalizeChartTherapistName(canonical);if(key&&!names.has(key))names.set(key,canonical);};
+  Object.keys(therapistShopMap||{}).forEach(addName);
+  Object.values(therapistMap||{}).forEach(addName);
+  const orderWorkDays=new Map();
+  orders.forEach(o=>{
+    if(!o||o.status==='canceled'||o.status==='cancelled'||!o.date||o.date<startDate||o.date>endDate||!o.sales)return;
+    const minute=holidayClockMinutes(o.time);
+    if(minute===null||minute<9*60||minute>21*60+30)return;
+    const name=holidayCanonicalName(String(o.sales).trim());const key=normalizeChartTherapistName(name);
+    if(!key)return;
+    if(!names.has(key))names.set(key,name);
+    if(!orderWorkDays.has(key))orderWorkDays.set(key,new Set());
+    orderWorkDays.get(key).add(o.date);
+  });
+  let rows=[...names.entries()].map(([key,name])=>{
+    const worked=orderWorkDays.get(key)||new Set();
+    const restDates=dates.filter(date=>!worked.has(date));
+    return {key,name,restDates,restCount:restDates.length,workCount:worked.size};
+  });
+  if(requestedName){
+    const target=normalizeChartTherapistName(holidayCanonicalName(requestedName));
+    rows=rows.filter(row=>row.key===target);
+    if(!rows.length){
+      const wrap=document.getElementById('checkResult');if(wrap){wrap.classList.remove('hidden');wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">休息日统计 · ${escapeHtml(requestedName)}</div></div><div class="card-body"><div class="empty-state" style="padding:20px">没有找到这位理疗师。请检查姓名或昵称映射。</div></div></div>`;}
+      return;
+    }
+  }else rows.sort((a,b)=>b.restCount-a.restCount||a.name.localeCompare(b.name,'zh-CN'));
+  const totalRest=rows.reduce((sum,row)=>sum+row.restCount,0);
+  const wrap=document.getElementById('checkResult');if(!wrap)return;wrap.classList.remove('hidden');
+  const periodNote=`${startDate} ～ ${endDate}（最近30个完整自然日；每天09:00～21:30）`;
+  if(requestedName){
+    const row=rows[0];
+    const datesHtml=row.restDates.length?row.restDates.map(date=>`<span style="display:inline-flex;padding:5px 8px;margin:3px;border-radius:6px;background:var(--gray-100);font-size:12px">${date}</span>`).join(''):'<span style="color:var(--gray-500)">这30天内没有符合条件的休息日</span>';
+    wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">${escapeHtml(row.name)} · 休息日统计</div><div style="font-size:12px;color:var(--gray-500)">${periodNote}</div></div><div class="card-body"><div class="chart-command-summary"><div class="stat-card"><span class="stat-label">休息天数</span><span class="stat-value">${row.restCount} 天</span><span class="stat-sub">当天09:00～21:30没有有效订单</span></div><div class="stat-card"><span class="stat-label">有订单天数</span><span class="stat-value">${row.workCount} 天</span><span class="stat-sub">只统计时间段内的有效订单</span></div></div><div style="font-weight:700;margin:10px 0 6px">休息日期</div><div>${datesHtml}</div></div></div>`;
+  }else{
+    const max=Math.max(1,...rows.map(row=>row.restCount));
+    const items=rows.map((row,index)=>`<div style="display:grid;grid-template-columns:minmax(90px,150px) minmax(50px,1fr) 54px;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--gray-100)"><div style="font-weight:650;overflow-wrap:anywhere">${escapeHtml(row.name)}</div><div style="height:14px;background:var(--gray-100);border-radius:8px;overflow:hidden"><div style="height:100%;width:${row.restCount/max*100}%;background:#4f7fc7;border-radius:8px"></div></div><div style="text-align:right;font-weight:750;font-variant-numeric:tabular-nums">${row.restCount}天</div></div>`).join('');
+    wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">全部理疗师 · 休息天数排名</div><div style="font-size:12px;color:var(--gray-500)">${periodNote}</div></div><div class="card-body"><div class="chart-command-summary"><div class="stat-card"><span class="stat-label">理疗师人数</span><span class="stat-value">${rows.length}</span><span class="stat-sub">当前人员映射及近30天有订单人员</span></div><div class="stat-card"><span class="stat-label">累计休息人天</span><span class="stat-value">${totalRest}</span><span class="stat-sub">所有人员休息天数相加</span></div></div>${rows.length?items:'<div class="empty-state" style="padding:20px">没有找到理疗师名单或有效订单。</div>'}<div style="font-size:11px;color:var(--gray-500);margin-top:10px">按休息天数从高到低排列；同天有多笔订单只算一个有订单日。预约和普通订单均计为当天有订单；已取消订单及09:00～21:30以外的订单不计入。</div></div></div>`;
+  }
+}
+
 // chart [天数] 理疗师[,理疗师...] [o|m] → 按日显示最近N天；默认订单数，m为金额。
 function handleChartCommand(text){
   const raw=String(text||'').trim();
@@ -3006,6 +3105,17 @@ function handleChartCommand(text){
   if(!spec){
     showToast('用法：chart [天数] 姓名1[,姓名2...] [o/m]；标签汇总：chart y 11-2 11-12 [店铺号]（省略店铺号=全部店铺）','error');
     return true;
+  }
+
+  // 休息日统计：chart holiday [理疗师姓名]；不带姓名时列出全部理疗师排名。
+  const holidayMatch=spec.match(/^holiday(?:\s+(.+))?$/i);
+  if(holidayMatch){
+    const name=String(holidayMatch[1]||'').trim();
+    if(name.includes(',')){
+      showToast('chart holiday 姓名一次查询一位理疗师；查询全部人员请使用 chart holiday','error');return true;
+    }
+    parseResults=[];const parseWrap=document.getElementById('parseResult');if(parseWrap)parseWrap.innerHTML='';
+    renderHolidayChart(name);return true;
   }
 
   // v209：标签汇总命令优先识别。支持单标签或组合标签，组合时与 check 一样采用 AND 条件。
@@ -3610,7 +3720,7 @@ function convertWechatLogToOrders(inputText){
   if(rawLines.length<3) return inputText;
   // v247：店铺标题可省略；有纯数字首行时仍视为用户明确指定的整批店铺。
   const explicitBatchShop= /^\d+$/.test(rawLines[0]) ? rawLines.shift() : ''; 
-  // v191：兼容不同微信版本的两种排版：昵称与时间分行，或昵称+时间合并在同一行。
+  // v305：兼容不同微信版本的两种排版：昵称与时间分行，或昵称+时间合并在同一行；首行也可直接是昵称+时间。
   // 时间戳允许出现在行内；理疗师映射支持昵称前后附带其他文字的包含式模糊匹配。
   // 保持基础 RegExp 写法，兼容 Safari 15.6。
   const timestampRegex=/(\d{4})(?:年|[-/.])(\d{1,2})(?:月|[-/.])(\d{1,2})日?\s*(上午|下午)?\s*(\d{1,2}):(\d{2})/;
@@ -3672,7 +3782,7 @@ function convertWechatLogToOrders(inputText){
     }
     return null;
   };
-  for(let i=1;i<rawLines.length;i++){
+  for(let i=0;i<rawLines.length;i++){
     const tm=rawLines[i].match(timestampRegex);
     if(!tm) continue;
     const prefix=rawLines[i].slice(0,tm.index).trim();
@@ -3753,11 +3863,17 @@ function convertWechatLogToOrders(inputText){
         continue;
       }
     }
-    // 外卖上门服务：没有店内房间号，固定最低价格350、时长60分钟；支持 b/y/c/v/j/h 任意组合。
-    // 例如“5/外卖”→ name,5,350,60,,时间；“5/外卖转帐ycvj”会保留 bycvj 标记。
-    const takeaway=message.match(/^\s*(\d+)\s*[\/,]\s*外卖(.*?)\s*$/i);
+    // 外卖/外场快捷订单：没有店内房间号，固定金额350、时长60分钟。
+    // 微信“序号/外”与普通录入“理疗师,序号/外,时间”保持相同效果，自动补转帐标记。
+    // 微信“序号/外卖”继续沿用原有 VIP 外卖规则，支持其它支付/服务标记叠加。
+    const takeaway=message.match(/^\s*(\d+)\s*[\/,]\s*(外卖|外)(.*?)\s*$/i);
     if(takeaway){
-      const suffix=takeaway[2]||'';
+      const suffix=takeaway[3]||'';
+      if(takeaway[2]==='外'){
+        if(!firstDate) firstDate=date;
+        pushWechatOrder(standardName,`${standardName},${takeaway[1]},350,60,转帐,${time}`);
+        continue;
+      }
       const bank=/(?:转账|转帐|转|账|帐|b)/i.test(suffix);
       const self=/(?:自约|约|自|y)/i.test(suffix);
       const card=/(?:刷卡|卡|c)/i.test(suffix);
@@ -4113,6 +4229,20 @@ function runQuickCommand(kind){
   parseMessages();
 }
 
+// v304：Ctrl+T / 点击“解析订单”时，将输入内容复制到剪贴板后解析并清空输入框。
+// 空输入不触碰剪贴板，也不清空或改变任何内容。
+function copyParseInputAndParse(){
+  const input=document.getElementById('parseTextarea');
+  if(!input) return;
+  const raw=String(input.value||'');
+  if(!raw.trim()) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(raw).catch(err=>console.error('复制失败：',err));
+  }
+  parseMessages();
+  input.value='';
+}
+
 function parseMessages(){
   let text=document.getElementById('parseTextarea').value.trim();
   if(!text){showToast('请先粘贴消息','error');return;}
@@ -4304,20 +4434,20 @@ function parseMessages(){
     // v268沿用：微信自然语言预约时间支持数字/中文数字“几点”与“几点半”。
     // v268：Break人员恢复卡片外框与召回按钮背景；姓名与召回按钮同行，Break独占下一行。
 // v266：预约订单回填以 ,x 结尾后自动换行。
-// v264：固定字段格式允许在金额/时长之后插入自由备注，再接四位尾号和最后时间。
+// v302：完整订单严格按固定字段位置解析；备注字段允许留空，尾号永远只取倒数第二字段。
+    // v264：固定字段格式允许在金额/时长之后插入自由备注，再接四位尾号和最后时间。
     // 支持：qian,,150,15,备注,7262,15 以及 4 daisybook,1,,,来两人要两个,0415,2000。
     // 序号/金额/时长可按字段留空；备注不作为理疗室；尾号保留前导零；末项1-2位为相对分钟。
-    const noteBeforeTailFixedRegex=/(^|[\s;])([a-zA-Z\u4e00-\u9fa5][\w\u4e00-\u9fa5（）@〔〕+\-\[\]]*)[,/]([^,/]*)[,/]([^,/]*)[,/]([^,/]*)[,/]([^,/]+?)[,/](\d{4})[,/](\d{1,4})(?=\s|$|[;，。,.!?！？])/g;
+    const noteBeforeTailFixedRegex=/(^|[\s;])([a-zA-Z\u4e00-\u9fa5][\w\u4e00-\u9fa5（）@〔〕+\-\[\]]*)[,/]([^,/]*)[,/]([^,/]*)[,/]([^,/]*)[,/]([^,/]*?)[,/](\d{3,4})([ybvcjh]*)[,/](\d{1,4})(?=\s|$|[;，。,.!?！？])/gi;
     noteBeforeTailFixedRegex.lastIndex=0;
-    text=text.replace(noteBeforeTailFixedRegex,(whole,prefix,sales,rawSeq,rawAmount,rawDuration,rawNote,tailDigits,rawTime)=>{
+    text=text.replace(noteBeforeTailFixedRegex,(whole,prefix,sales,rawSeq,rawAmount,rawDuration,rawNote,tailDigits,tailMarks,rawTime)=>{
       const seqText=String(rawSeq||'').trim();
       const amountText=String(rawAmount||'').trim();
       const durationText=String(rawDuration||'').trim();
       const note=String(rawNote||'').trim();
       if((seqText!==''&&!/^\d+$/.test(seqText)) ||
          (amountText!==''&&!/^\d+(?:\.\d+)?$/.test(amountText)) ||
-         (durationText!==''&&!/^\d+(?:\.\d+)?$/.test(durationText)) ||
-         !note || /^\d+(?:\.\d+)?$/.test(note)) return whole;
+         (durationText!==''&&!/^\d+(?:\.\d+)?$/.test(durationText))) return whole;
       const timeInfo=resolveOrderTimeInfo(String(rawTime||''),parseBaseMinutes);
       if(!timeInfo.time) return whole;
       const targetDate=dateWithOffset(parsedDate||todayStr(),timeInfo.dayOffset);
@@ -4329,20 +4459,28 @@ function parseMessages(){
       // v294：固定字段格式末尾1～2位正整数同样是未来分钟偏移，必须标记 BOOK。
       // 例如 lily,,150,40,不是本人就走,7213,30 → 30分钟后预约，而不是正式订单。
       const rawTimeIsPositiveOffset=/^\d{1,2}$/.test(String(rawTime||'')) && Number(rawTime)>0;
-      const autoBookFuture=!/book/i.test(sales) && (
+      const hasValidRealSequence=/^\d+$/.test(seqText)&&Number(seqText)>0;
+      const withinRealOrderTolerance=hasValidRealSequence&&isWithinRealOrderMinuteTolerance(targetDate,timeInfo.time,parseNow);
+      const autoBookFuture=!/book/i.test(sales) && !withinRealOrderTolerance && (
         ( /^\d{4}$/.test(String(rawTime||'')) && (isFutureDate||isFutureTimeToday) ) || rawTimeIsPositiveOffset
       );
       const orderSales=autoBookFuture?sales+'book':sales;
       const isBook=/book/i.test(orderSales);
       const seqNo=seqText?parseInt(seqText,10):findUnusedSeqNo(currentShopCode,orderSales,targetDate);
       const guestTail=normalizeGuestTail(tailDigits);
+      const tailTagText=String(tailMarks||'').toLowerCase();
       const amountUnknown=amountText==='';
       const amount=amountUnknown?0:Number(amountText);
-      const extra=[durationText?`停留${durationText}分`:'',`客人尾号${guestTail}`,`备注：${note}`,amountUnknown?'价格未知':'',durationText?'':'时长未知'].filter(Boolean).join(' · ');
+      const bankTransfer=tailTagText.includes('b'), selfBooked=tailTagText.includes('y');
+      const cardPayment=tailTagText.includes('c'), vip=tailTagText.includes('v');
+      const phoneOrder=tailTagText.includes('j'), honey=tailTagText.includes('h');
+      const honeyCount=countHoneyMarkers(tailTagText);
+      const extra=[durationText?`停留${durationText}分`:'',`客人尾号${guestTail}`,note?`备注：${note}`:'',amountUnknown?'价格未知':'',durationText?'':'时长未知'].filter(Boolean).join(' · ');
       parseResults.push({
-        id:uid(),raw:`${orderSales},${seqText},${amountText},${durationText},${note},${tailDigits},${rawTime}`,
+        id:uid(),raw:`${orderSales},${seqText},${amountText},${durationText},${note},${tailDigits}${tailTagText},${rawTime}`,
         shopCode:currentShopCode,shopName:currentShopName,sales:orderSales,seqNo,
         amount,amountUnknown,time:timeInfo.time,duration:durationText,room:'',guestTail,note,
+        bankTransfer,selfBooked,cardPayment,vip,phoneOrder,honey,honeyCount,
         extra,dayOffset:timeInfo.dayOffset,autoCompleted:true,
         appointmentDisplayFormat:'blankFieldsNoteTailTime',matched:true,selected:true
       });
@@ -4939,8 +5077,10 @@ function parseMessages(){
       const todayDate=todayStr();
       const isFutureDate=targetOrderDate>todayDate;
       const isFutureTimeToday=(targetOrderDate===todayDate && dayOffset===0 && actualTimeMinutes>parseBaseMinutes);
-      // 未来的4位绝对时间，以及2位相对时间（天然指向未来），都自动标记为 book。
-      const autoBookFuture=(rawTimeIsFourDigit || rawTimeIsRelativeTwoDigit) && (isFutureDate || isFutureTimeToday) && !/book/i.test(sales);
+      const hasValidRealSequence=!isImplicitIdFormat&&/^\d+$/.test(tokenA)&&Number(tokenA)>0;
+      const withinRealOrderTolerance=hasValidRealSequence&&isWithinRealOrderMinuteTolerance(targetOrderDate,actualTime,parseNow);
+      // v298：有效真实序号优先；目标时间落在当前分钟前后1分钟内，不自动添加 book。
+      const autoBookFuture=(rawTimeIsFourDigit || rawTimeIsRelativeTwoDigit) && (isFutureDate || isFutureTimeToday) && !withinRealOrderTolerance && !/book/i.test(sales);
       if(autoBookFuture) sales=sales+'book';
       // book 预约如果没有单独填写价格（紧凑格式），价格默认未知；非 book 自动补¥20。服务时长统一60分钟。
       const isBookOrder=/book/i.test(sales);
@@ -4995,7 +5135,10 @@ function parseMessages(){
       const isFutureDate=targetDate>todayDate;
       const isFutureTimeToday=(targetDate===todayDate && dayOffset===0 && actualTimeMinutes>parseBaseMinutes);
       const hasCompleteFixedFields = dataParts.length===5 && dataParts.every(part=>String(part||'').trim()!=='');
-      const autoBookFuture=!/book/i.test(sales) && (
+      const rawSequenceForPriority=String(dataParts[0]||'').trim();
+      const hasValidRealSequence=/^#?\d+$/.test(rawSequenceForPriority)&&Number(rawSequenceForPriority.replace(/^#/,' '))>0;
+      const withinRealOrderTolerance=hasValidRealSequence&&isWithinRealOrderMinuteTolerance(dateWithOffset(targetDate,dayOffset),time,parseNow);
+      const autoBookFuture=!/book/i.test(sales) && !withinRealOrderTolerance && (
         isPositiveRelativeMinute ||
         (!hasCompleteFixedFields && rawTimeIsFourDigit && (isFutureDate || isFutureTimeToday))
       );
@@ -5013,7 +5156,9 @@ function parseMessages(){
         const actualTimeMinutesForShort=time ? (parseInt(time.slice(0,2))*60+parseInt(time.slice(2))) : -1;
         const isFutureDate=targetOrderDate>todayDate;
         const isFutureTimeToday=(targetOrderDate===todayDate && dayOffset===0 && actualTimeMinutesForShort>parseBaseMinutes);
-        if(!/book/i.test(sales) && (isRelativeTwoDigit || isFutureDate || isFutureTimeToday)) sales=sales+'book';
+        const hasValidRealSequence=/^#?\d+$/.test(String(dataParts[0]||'').trim())&&Number(String(dataParts[0]||'').replace(/^#/,' '))>0;
+        const withinRealOrderTolerance=hasValidRealSequence&&isWithinRealOrderMinuteTolerance(targetOrderDate,time,parseNow);
+        if(!/book/i.test(sales) && !withinRealOrderTolerance && (isRelativeTwoDigit || isFutureDate || isFutureTimeToday)) sales=sales+'book';
         const shortBook=/book/i.test(sales);
         if(shortBook){
           amount=0;
@@ -5420,14 +5565,10 @@ document.addEventListener('keydown', function(e){
     if(activeTab && activeTab!=='add') forceFloraLiveViewsRefresh();
   }
   
-  // ⭐ Ctrl + T：只解析消息，不读取或写入剪贴板
-  if(e.ctrlKey && e.key.toLowerCase() === 't'){
+  // v304：Ctrl+T 与“解析订单”按钮执行相同操作：复制非空输入、解析、清空输入框。
+  if(e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === 't'){
     e.preventDefault();
-    const input = document.getElementById('parseTextarea');
-    const text = input.value.trim();
-    if(text.length > 0){
-      parseMessages();
-    }
+    copyParseInputAndParse();
   }
 
   
@@ -5437,16 +5578,10 @@ document.addEventListener('keydown', function(e){
     clearParseWorkspace();
   }
 
-  // ⭐ Ctrl + Enter：先将 textarea 内容复制到剪贴板，再确认添加订单
+  // v304：Ctrl+Enter 只执行已解析且勾选的项目，不操作 textarea 或剪贴板。
   if(e.ctrlKey && e.key === 'Enter'){
     e.preventDefault();
-    const input = document.getElementById('parseTextarea');
-    const text = input ? input.value.trim() : '';
-    if(text && navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text)
-        .catch(err => console.error("复制失败：", err));
-    }
-    batchAddParse();          // ← 添加订单函数
+    batchAddParse();
   }
 
   // ⭐ Ctrl + S：保存 JSON（保存数据）
@@ -6350,7 +6485,6 @@ function batchAddParse(){
       saveData();
       renderAll();
     }
-    document.getElementById('parseTextarea').value='';
     document.getElementById('parseResult').innerHTML='';
     parseResults=[];
     showToast(removed?`已确认清除 ${removed} 条 book 预约。`:'没有需要清除的 book 预约。',removed?'success':'info');
@@ -6368,7 +6502,7 @@ function batchAddParse(){
       }
     });
     saveData();renderAll();
-    document.getElementById('parseTextarea').value='';document.getElementById('parseResult').innerHTML='';parseResults=[];
+    document.getElementById('parseResult').innerHTML='';parseResults=[];
     showToast(count?`已确认 ${count} 笔勾选的真实订单；未勾选、预约及已取消订单未更改。`:'没有可确认的勾选订单。',count?'success':'info');
     if(count) forceFloraLiveViewsRefresh();
     return;
@@ -6379,7 +6513,7 @@ function batchAddParse(){
     const results=[];
     selected.filter(r=>r.action==='setQueue').forEach(r=>{results.push(applySetQueueCommand(r));});
     saveData();renderTherapistTurnQueue();
-    document.getElementById('parseTextarea').value='';document.getElementById('parseResult').innerHTML='';parseResults=[];
+    document.getElementById('parseResult').innerHTML='';parseResults=[];
     showToast(results.join('；')||'没有执行队列调整。','success');
     if(results.length) forceFloraLiveViewsRefresh();
     return;
@@ -6388,7 +6522,6 @@ function batchAddParse(){
   // check 查询只是查看现有数据；确认后关闭查询结果，不写入、不覆盖、不删除订单。
   if(selected.some(r=>r.action==='check')){
     const count=selected.length;
-    document.getElementById('parseTextarea').value='';
     document.getElementById('parseResult').innerHTML='';
     const checkWrap=document.getElementById('checkResult');
     if(checkWrap){checkWrap.innerHTML='';checkWrap.classList.add('hidden');}
@@ -6495,12 +6628,15 @@ function batchAddParse(){
       return;
     }
 
-    // v293：订单更新身份按日期 + 店铺 + 理疗师（忽略 book 后缀）+ 序号匹配；备注/尾号不是身份字段。
+    // v298：订单更新身份按日期 + 店铺 + 理疗师（忽略 book 后缀）+ 订单类型 + 序号匹配；预约与真实订单独立。
     // 这样从 Click 回填后删掉备注或尾号，仍能命中原订单并按第二次输入完整覆盖。
     const normalizeSalesForUpdate=v=>String(v||'').replace(/\s+/g,'').replace(/book$/i,'').toLowerCase();
+    const incomingIsBook=/book/i.test(String(r.sales||''));
     const idx=orders.findIndex(o=>
       o.date===orderDate && String(o.shopCode)===String(r.shopCode) &&
       normalizeSalesForUpdate(o.sales)===normalizeSalesForUpdate(r.sales) &&
+      // v298 / 选择B：预约与真实订单是不同记录身份；同序号也不得互相覆盖。
+      (/book/i.test(String(o.sales||''))===incomingIsBook) &&
       (r.seqNo ? String(o.seqNo)===String(r.seqNo) : (!o.seqNo && o.time===r.time))
     );
     if(idx>=0){
@@ -6555,7 +6691,6 @@ function batchAddParse(){
   });
   saveData();
   const queueSnapshotAfterOrderMutation=reconcileTherapistQueueAfterOrderMutation(changedOrderTimes);
-  document.getElementById('parseTextarea').value='';
   document.getElementById('parseResult').innerHTML='';
   parseResults=[];
   renderAll(queueSnapshotAfterOrderMutation);
@@ -8054,14 +8189,8 @@ function renderTimelineShop(shopCode,wrapId,nowLineId,nowTextId){
       else if(phase==='ended') block.style.border=`1px solid ${endedBorder}`;
       else if(isBook) block.style.border=`1px solid ${solidBlockBorder(bookStateFill)}`;
       if(String(o.note||'').includes('专属')) block.style.setProperty('--exclusive-border-color',phase==='yellow'?yellowBorder:(phase==='ended'?endedBorder:(isBook?solidBlockBorder(bookStateFill):'rgba(0,0,0,0.15)'))); // v216：专属虚线随黄/灰状态加深。
-      const secondField=isBook ? (getGuestTail(o)||String(o.room ?? '').trim()) : String(o.room ?? '').trim();
-      const secondDisplay=getGuestTail(o)
-        ? `[${escapeHtml(secondField)}]`
-        : (secondField ? roomBracket(secondField) : '');
-      const sequenceDisplay=o.seqNo?sequenceCircleNumber(o.seqNo):'';
-      const markerIcons=orderMarkerIcons(o);
-      block.innerHTML=`[${o.shopCode}]${sequenceDisplay}${secondDisplay}${markerIcons}${o.time}`;
-      if(isCurrent) block.innerHTML=`[${o.shopCode}]${sequenceDisplay}${secondDisplay}${markerIcons}${o.time} (进行中)`;
+      // v300：仅 Ctrl+X 理疗室时间轴色块显示理疗师姓名；预约队列（按理疗师）保持 v298 原样。
+      block.textContent=String(o.sales||'').replace(/book/ig,'').trim();
 
       block.onclick=(event)=>{
         if(event && event.shiftKey){
