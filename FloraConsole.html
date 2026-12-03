@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v321.html | 修正预约映射方向及昵称包含匹配 -->
+<!-- VERSION: FloraConsole_v322.html | 修正预约映射方向及昵称包含匹配 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v321">
+<meta name="flora-console-version" content="v322">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -2408,6 +2408,13 @@ function renderStats(){
   // 今日概览的“订单总数”及“分校区订单数”只统计真实成交订单，排除 book 预约。
   const realDayOrders=dayOrders.filter(o=>!/book/i.test(o.sales||''));
   const realPrevOrders=prevOrders.filter(o=>!/book/i.test(o.sales||''));
+  // v322：2.5按订单时长折算；每笔订单至少计1段，每满/不足60分钟向上取整。
+  // 所有段数归属于订单开始日期/开始时段，跨午夜不拆分。
+  const getOrderBillingUnits=o=>{
+    const duration=Number(o?.duration);
+    return Number.isFinite(duration)&&duration>0?Math.max(1,Math.ceil(duration/60)):1;
+  };
+  const realDayBillingUnits=realDayOrders.reduce((sum,o)=>sum+getOrderBillingUnits(o),0);
 
   const dayAmt=dayOrders.reduce((s,o)=>s+o.amount,0);
   const prevAmt=prevOrders.reduce((s,o)=>s+o.amount,0);
@@ -2426,7 +2433,7 @@ function renderStats(){
 
   document.getElementById('statTodayCount').childNodes[0].nodeValue=realDayOrders.length+' ';
   const countCalc=document.getElementById('statTodayCountCalc');
-  if(countCalc) countCalc.textContent=String(realDayOrders.length*2.5);
+  if(countCalc) countCalc.textContent=String(realDayBillingUnits*2.5);
   document.getElementById('statTodayCountSub').innerHTML=
     `前一天 ${realPrevOrders.length}`+
     (realDayOrders.length!==realPrevOrders.length
@@ -2915,7 +2922,11 @@ function getCheckPeriodStats(range){
     if(a.count!==b.count) return b.count-a.count;
     return a.sales.localeCompare(b.sales,undefined,{sensitivity:'base'});
   });
-  return {date:baseDate,endDate:crossesMidnight?nextDate:baseDate,crossesMidnight,start:range.start,end:range.end,startMinutes,endMinutes,count:periodOrders.length,amount:totalAmount,shopRows,therapistRows,orders:periodOrders};
+  const billingUnits=periodOrders.reduce((sum,o)=>{
+    const duration=Number(o?.duration);
+    return sum+(Number.isFinite(duration)&&duration>0?Math.max(1,Math.ceil(duration/60)):1);
+  },0);
+  return {date:baseDate,endDate:crossesMidnight?nextDate:baseDate,crossesMidnight,start:range.start,end:range.end,startMinutes,endMinutes,count:periodOrders.length,billingUnits,amount:totalAmount,shopRows,therapistRows,orders:periodOrders};
 }
 
 function setPeriodTherapistMetric(metric){
@@ -3013,7 +3024,7 @@ function renderCheckPeriodResult(stats){
   let html=`<div class="check-panel-head"><div class="check-panel-title">时段统计 · ${escapeHtml(periodDateLabel)} · 非 book 订单共 ${stats.count} 条 · 金额合计 ¥${stats.amount.toFixed(2)}</div></div>`;
   html+='<div class="period-check-panel-body">';
   html+=`<div class="period-check-summary">
-    <div class="stat-card"><span class="stat-label">时段订单数</span><span class="stat-value">${stats.count}<span style="font-size:13px;color:var(--gray-400);font-weight:400;margin-left:6px;vertical-align:middle">${stats.count*2.5}</span></span><span class="stat-sub">不含 book 预约</span></div>
+    <div class="stat-card"><span class="stat-label">时段订单数</span><span class="stat-value">${stats.count}<span style="font-size:13px;color:var(--gray-400);font-weight:400;margin-left:6px;vertical-align:middle">${(stats.billingUnits??stats.count)*2.5}</span></span><span class="stat-sub">按时长折算，不含 book 预约</span></div>
     <div class="stat-card"><span class="stat-label">时段金额</span><span class="stat-value income">¥${stats.amount.toFixed(2)}</span><span class="stat-sub">不含价格未知订单金额</span></div>
   </div>`;
   html+=renderPeriodCheckShopColumns(stats);
@@ -3040,7 +3051,7 @@ function renderCheckPeriodOverviewStats(){
   if(title) title.textContent=`时段统计 · ${formatTime(String(stats.start).padStart(4,'0'))}～${formatTime(String(stats.end).padStart(4,'0'))}`;
   if(date) date.textContent=`统计日期：${stats.date}`;
   if(count) count.childNodes[0].nodeValue=String(stats.count)+' ';
-  if(countCalc) countCalc.textContent=String(stats.count*2.5);
+  if(countCalc) countCalc.textContent=String((stats.billingUnits??stats.count)*2.5);
   if(amount) amount.textContent='¥'+stats.amount.toFixed(2);
   if(countSub) countSub.textContent='不含 book 预约';
   if(amountSub) amountSub.textContent='仅累计有明确金额的订单';
