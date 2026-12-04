@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v322.html | 修正预约映射方向及昵称包含匹配 -->
+<!-- VERSION: FloraConsole_v328.html | 修复 set 姓名 数字队列位置调整 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v322">
+<meta name="flora-console-version" content="v323">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1656,8 +1656,9 @@ function getTherapistQueueManualMoves(shopCode,create=false){
 function saveTherapistQueueVirtualOrder(shopCode, orderedPeople){
   const moves=getTherapistQueueManualMoves(shopCode,true);
   const active=(orderedPeople||[]).filter(item=>item&&!item.isOut);
+  // v324：人工排序时间必须晚于当前已有的真实订单时间，避免旧的真实时间戳把人工排序结果挤回队首。
   const realTimes=active.map(item=>item.lastTurnAt instanceof Date?item.lastTurnAt.getTime():NaN).filter(Number.isFinite);
-  const base=realTimes.length?Math.floor(Math.min(...realTimes)/60000)*60000:Math.floor(Date.now()/60000)*60000;
+  const base=Math.max(Date.now(),...realTimes);
   const manualAt=new Date().toISOString();
   const keep=new Map(moves.filter(move=>move&&move.key).map(move=>[move.key,move]));
   active.forEach((item,index)=>{
@@ -1792,9 +1793,8 @@ function reconcileTherapistBreakHistoryWithOrders(persist=true){
     const outIndex=outList.findIndex(person=>person&&person.mode==='break'&&queueNormalizeName(person.key||person.name)===targetKey);
     if(record.returnSource==='order'&&record.returnAt){
       if(outIndex>=0){outList.splice(outIndex,1);changed=true;}
-      const moves=getTherapistQueueManualMoves(shopCode,false);
-      const moveIndex=moves.findIndex(move=>move&&queueNormalizeName(move.key||move.name)===targetKey);
-      if(moveIndex>=0){moves.splice(moveIndex,1);changed=true;}
+      // Break结束只改变离岗状态，不得删除老师此前人工设置的虚拟排序时间。
+      // 真实订单的时间会在队列快照中临时覆盖虚拟时间；订单删除后自动恢复虚拟时间。
     }else if(!record.returnAt&&outIndex<0){
       outList.push({key:String(record.key||targetKey),name:String(record.name||record.key||targetKey),mode:'break',outAt:record.breakAt,breakAt:record.breakAt});changed=true;
     }
@@ -1838,23 +1838,8 @@ function completeManualQueueMoveForOrder(order,isNewActualOrder=false){
       order.queueForceTurn=true;
     }
   }
-  // 只有“新录入/取消后重新录入”的实际订单，且订单时间晚于人工 set 时刻，
-  // 才解除人工排序。修改旧订单、补录更早的历史订单均不清除人工位置。
-  if(isNewActualOrder){
-    const moves=getTherapistQueueManualMoves(shopCode,false);
-    const index=moves.findIndex(move=>move&&move.key===key);
-    if(index>=0){
-      const move=moves[index];
-      const orderAt=queueOrderDateTime(order)?.getTime();
-      const manualAt=Date.parse(move.manualAt||move.movedAt||'');
-      if(Number.isFinite(orderAt)&&Number.isFinite(manualAt)&&orderAt>manualAt){
-        moves.splice(index,1);
-        changed=true;
-        // 清除人工排序后，这笔新订单按真实时间加入队列，并强制刷新轮转时间。
-        order.queueForceTurn=true;
-      }
-    }
-  }
+  // v326：强制人工排序不因后续新订单自动解除。
+  // 新订单仍更新真实轮转时间，但人工虚拟顺序保持优先；只有再次执行 set、召回/离队规则或 release 才改变人工覆盖。
   return changed;
 }
 function getTherapistQueueSnapshot(now=new Date()){
@@ -1990,11 +1975,20 @@ function getTherapistQueueSnapshot(now=new Date()){
       .filter(move=>move&&move.key&&Number.isFinite(Number(move.virtualAt))
         &&Number.isFinite(Date.parse(move.manualAt||''))
         &&Number.isFinite(Date.parse(move.movedAt||'')))
-      .map(move=>[move.key,Number(move.virtualAt)]));
-    activePeople.forEach(item=>{const stamp=virtualByKey.get(item.key);if(Number.isFinite(stamp))item.queueSortAt=stamp;});
-    if(virtualByKey.size)activePeople.sort((a,b)=>{
-      const ta=Number.isFinite(a.queueSortAt)?a.queueSortAt:(a.lastTurnAt instanceof Date?a.lastTurnAt.getTime():-Infinity);
-      const tb=Number.isFinite(b.queueSortAt)?b.queueSortAt:(b.lastTurnAt instanceof Date?b.lastTurnAt.getTime():-Infinity);
+      .map(move=>[move.key,{virtualAt:Number(move.virtualAt),manualAt:Date.parse(move.manualAt)}]));
+    // 人工虚拟时间是该老师的“基准位置”；人工设置之后产生的真实订单临时优先。
+    // 真实订单被删除/取消后，lastTurnAt 回退到旧订单或空值，排序自然恢复原 virtualAt。
+    activePeople.forEach(item=>{
+      const manual=virtualByKey.get(item.key);
+      const realAt=item.lastTurnAt instanceof Date?item.lastTurnAt.getTime():NaN;
+      if(manual){
+        item.queueSortAt=Number.isFinite(realAt)&&realAt>manual.manualAt?realAt:manual.virtualAt;
+        item.queueSortSource=Number.isFinite(realAt)&&realAt>manual.manualAt?'real-after-manual':'manual-virtual';
+      }else item.queueSortAt=Number.isFinite(realAt)?realAt:-Infinity;
+    });
+    if(activePeople.length)activePeople.sort((a,b)=>{
+      const ta=Number.isFinite(a.queueSortAt)?a.queueSortAt:-Infinity;
+      const tb=Number.isFinite(b.queueSortAt)?b.queueSortAt:-Infinity;
       return ta-tb||a.name.localeCompare(b.name,'zh-CN');
     });
     list.splice(0,list.length,...activePeople,...outPeople);
@@ -2047,14 +2041,7 @@ function reconcileTherapistQueueAfterOrderMutation(changedOrderTimes=[]){
     });
     // 有后续订单：匹配确认即可，队列仍由后续订单决定。
     if(hasLaterActualOrder)return;
-    // 已无后续订单：若变更后的订单时间晚于人工 set 时间，旧人工位置不再锁住队列。
-    const shopCode=String(order.shopCode||'');
-    const moves=getTherapistQueueManualMoves(shopCode,false);
-    const moveIndex=moves.findIndex(move=>move&&move.key===therapistKey);
-    if(moveIndex>=0){
-      const manualAt=Date.parse(moves[moveIndex].manualAt||moves[moveIndex].movedAt||'');
-      if(Number.isFinite(manualAt)&&changedAt>manualAt)moves.splice(moveIndex,1);
-    }
+    // v326：历史订单编辑/删除只重算真实订单时间，不自动清除强制人工队列位置。
   });
   return getTherapistQueueSnapshot(new Date());
 }
@@ -4126,7 +4113,7 @@ function convertWechatLogToOrders(inputText){
     const time=String(hour).padStart(2,'0')+String(minute).padStart(2,'0');
     // v168：只清理消息内容中的格式噪声，不改动数字、英文字母及中文业务标记。
     // 保留数字/字母/中文、斜杠、逗号和空白；括号、表情及其他杂字符忽略。
-    let message=rawMessage.replace(/／/g,'/').replace(/，/g,',').replace(/\/{2,}/g,'/').replace(/,{2,}/g,',').replace(/[^\dA-Za-z\u4e00-\u9fff\/,：:点半下午上午晚上早上清晨中午\s]/g,'').trim();
+    let message=rawMessage.replace(/／/g,'/').replace(/，/g,',').replace(/\/{2,}/g,'/').replace(/,{2,}/g,',').replace(/[^\dA-Za-z\u4e00-\u9fff\/,：:.点半下午上午晚上早上清晨中午\s]/g,'').trim();
     const containsHoneyWord=/蜂蜜/.test(message);
     const looksLikeOrderMessage=/^\s*\d+\s*[\/,]/.test(message);
     if(containsHoneyWord && !looksLikeOrderMessage){
@@ -4162,7 +4149,7 @@ function convertWechatLogToOrders(inputText){
     }
     // v268沿用：微信自然语言钟点预约，支持“9点”“9点半”“9点半左右约客到”，并兼容中文数字与早/中/晚时间词。
     // 未明确上午/下午时，结合消息发送时刻推断最近的未来钟点；例如20:36收到“9点半”=21:30。
-    const explicitClock=message.match(/(?:预约\s*)?(明天|后天|今天)?\s*(早上|清晨|上午|中午|下午|晚上|夜里)?\s*([0-9]{1,2}|[一二两三四五六七八九十]+)\s*(?:[:：]\s*([0-9]{2})|点\s*(半|[0-9]{1,2})?)\s*(?:左右)?\s*(?:预约|有约|有预约|约)?/);
+    const explicitClock=message.match(/(?:预约\s*)?(明天|后天|今天)?\s*(早上|清晨|上午|中午|下午|晚上|夜里)?\s*([0-9]{1,2}|[一二两三四五六七八九十]+)\s*(?:[:：.]\s*([0-9]{2})|点\s*(半|[0-9]{1,2})?)\s*(?:左右)?\s*(?:预约|有约|有预约|约)?/);
     if(explicitClock && /预约|有约|有预约|约/.test(message)){
       const relativeDay=explicitClock[1]||'';
       const period=explicitClock[2]||'';
@@ -4251,8 +4238,7 @@ function previewTherapistQueueReturnPosition(shopCode,targetKey,targetName){
     saveData=function(){};
     const outList=getTherapistQueueOutList(shopCode,true);
     for(let i=outList.length-1;i>=0;i--)if(outList[i]&&outList[i].key===targetKey)outList.splice(i,1);
-    const moves=getTherapistQueueManualMoves(shopCode,true);
-    for(let i=moves.length-1;i>=0;i--)if(moves[i]&&moves[i].key===targetKey)moves.splice(i,1);
+    // 预览召回位置时保留此前人工虚拟排序；只有下一次 set 或 release 才会改变它。
     const active=getTherapistQueueShop(shopCode).filter(item=>!item.isOut);
     const index=active.findIndex(item=>item.key===targetKey);
     if(index<0)return `${targetName} 召回后将按正常队列规则重新计算位置。`;
@@ -4296,7 +4282,8 @@ function handleSetQueueCommand(text){
     };
     const moving=resolveActive(movingToken),anchor=resolveActive(anchorToken);
     // 两个数字仍走数字位置语义；数字来源+姓名目标（set 7 ni）走相对位置语义。
-    if(moving && anchor && !(/^\d+$/.test(movingToken)&&/^\d+$/.test(anchorToken))){
+    // v324：姓名 + 数字（例如 set adela 6）必须走数字位置调整，不能按姓名相对移动分支处理。
+    if(moving && anchor && !(/^\d+$/.test(movingToken)&&/^\d+$/.test(anchorToken)) && !(!/^\d+$/.test(movingToken)&&/^\d+$/.test(anchorToken))){
       const oldCheck=document.getElementById('checkResult');if(oldCheck){oldCheck.innerHTML='';oldCheck.classList.add('hidden');}
       parseResults=[{id:uid(),action:'setQueue',matched:true,selected:true,raw:`set ${namedShop==='4'?'':namedShop+' '}${moving.name} ${anchor.name}`,shopCode:String(namedShop),targetKey:moving.key,targetName:moving.name,targetPosition:null,moveAfterNamed:true,anchorKey:anchor.key,anchorName:anchor.name,setAction:'namedMove',extra:`将 ${moving.name} 移到 ${anchor.name} 后面；两人之间的老师依次前移。`}];
       parsedDate='';renderParseResults();return true;
@@ -4330,9 +4317,9 @@ function handleSetQueueCommand(text){
   else if(action==='break')preview=`将 ${target.name} 立即移入 Break 区域，并取消正在进行的 Out 倒计时。`;
   else if(action==='in')preview=`将 ${target.name} 从 Break 区域召回，移除其离岗标记及个人人工位置覆盖，按正常队列规则重新排序。${previewTherapistQueueReturnPosition(shopCode,target.key,target.name)}`;
   else if(/^\d+$/.test(targetToken))preview=Number(action)===0?`将当前第 ${Number(targetToken)} 位老师直接移动到队列第1位（0代表队首）。`:`将目前第 ${Number(targetToken)} 位老师移动到目前第 ${Number(action)} 位老师之后；例如 set 1 2 后，原第2位升为第1位，原第1位变为第2位。`;
-  else preview=`将 ${target.name} 调整到 ${getShopName(shopCode)} 队列中第 ${Number(action)} 位老师之后；接到下一笔真实订单后解除人工位置。`;
+  else preview=`将 ${target.name} 移到执行命令时当前排名第 ${Number(action)} 位的老师后面；先确定当前第 ${Number(action)} 位是谁，再移动目标老师，不会因移除目标老师而重新计算锚点。`;
   const oldCheck=document.getElementById('checkResult');if(oldCheck){oldCheck.innerHTML='';oldCheck.classList.add('hidden');}
-  parseResults=[{id:uid(),action:'setQueue',matched:true,selected:true,raw:`set ${shopCode==='4'?'':shopCode+' '}${target.name} ${action}`,shopCode:String(shopCode),targetKey:target.key,targetName:target.name,targetPosition:/^\d+$/.test(action)?Number(action):null,sourcePosition:/^\d+$/.test(targetToken)?Number(targetToken):null,moveToPosition:/^\d+$/.test(targetToken)&&/^\d+$/.test(action),setAction:action,extra:preview}];
+  parseResults=[{id:uid(),action:'setQueue',matched:true,selected:true,raw:`set ${shopCode==='4'?'':shopCode+' '}${target.name} ${action}`,shopCode:String(shopCode),targetKey:target.key,targetName:target.name,targetPosition:/^\d+$/.test(action)?Number(action):null,sourcePosition:/^\d+$/.test(targetToken)?Number(targetToken):null,moveToPosition:/^\d+$/.test(action)&&/^\d+$/.test(targetToken),moveAfterPosition:!/^\d+$/.test(targetToken)&&/^\d+$/.test(action),setAction:action,extra:preview}];
   parsedDate='';renderParseResults();
   return true;
 }
@@ -4409,14 +4396,14 @@ function applySetQueueCommand(r){
     const now=new Date(),record={key,name,mode:'break',outAt:now.toISOString(),breakAt:now.toISOString()};
     if(outIndex>=0)outList[outIndex]=record;else outList.push(record);
     startTherapistBreakRecord(shopCode,record,now);
-    const moves=getTherapistQueueManualMoves(shopCode,true);const mi=moves.findIndex(item=>item&&item.key===key);if(mi>=0)moves.splice(mi,1);
+    // Break/召回只改变离岗状态，不清除此前人工设置的虚拟订单时间。
     saveData();
     return `${name} 已移入 ${getShopName(shopCode)} 的 Break 区域，Out 倒计时已取消。`;
   }
   if(action==='in'){
     closeTherapistBreakRecord(shopCode,key,new Date());
     if(outIndex>=0)outList.splice(outIndex,1);
-    const moves=getTherapistQueueManualMoves(shopCode,true);const mi=moves.findIndex(item=>item&&item.key===key);if(mi>=0)moves.splice(mi,1);
+    // Break/召回只改变离岗状态，不清除此前人工设置的虚拟订单时间。
     // 召回时立即持久化结束时间，确保下一份订单 JSON 备份包含完整 Break 区间。
     saveData();
     const active=getTherapistQueueShop(shopCode).filter(item=>!item.isOut);
@@ -4439,6 +4426,28 @@ function applySetQueueCommand(r){
   const moves=getTherapistQueueManualMoves(shopCode,true);
   const existingIndex=moves.findIndex(move=>move&&move.key===key);
   let moveRecord, resultMessage;
+  if(r.moveAfterPosition){
+    // 姓名 + 数字：锚点必须取命令执行当下的原始队列第 N 位，之后才移除目标老师。
+    // 例如原队列 [adela, kitty, ni, qian]，set adela 3 应先锁定第3位 ni，
+    // 再移除 adela 并插到 ni 后面，不能移除 adela 后重新数第3位而错误锚定 qian。
+    const currentActive=getTherapistQueueShop(shopCode).filter(item=>!item.isOut);
+    const fromIndex=currentActive.findIndex(item=>item.key===key);
+    const afterPosition=Number(r.targetPosition);
+    if(!Number.isInteger(afterPosition)||afterPosition<0)throw new Error('目标位置无效；数字位置命令允许使用0表示队首。');
+    const anchor=afterPosition>0?currentActive[afterPosition-1]:null;
+    if(afterPosition>0&&!anchor)throw new Error(`当前队列没有第${afterPosition}位老师。`);
+    const moving=fromIndex>=0?currentActive[fromIndex]:{key,name,shopCode,isManualPlaceholder:true,lastTurnAt:null};
+    if(anchor&&anchor.key===moving.key){
+      if(returnedFromBreak)saveData();
+      return `${name} 当前已经是第 ${afterPosition} 位，不能移动到自己后面；队列顺序保持不变。`;
+    }
+    if(fromIndex>=0)currentActive.splice(fromIndex,1);
+    const insertIndex=afterPosition===0?0:currentActive.findIndex(item=>item.key===anchor.key)+1;
+    if(afterPosition>0&&insertIndex===0)throw new Error('找不到执行命令时锁定的目标老师，请刷新队列后重试。');
+    currentActive.splice(insertIndex,0,moving);
+    saveTherapistQueueVirtualOrder(shopCode,currentActive);
+    return afterPosition===0?`${name} 已移动到队首（虚拟秒级队列时间已更新）。`:`${name} 已移动到当前第 ${afterPosition} 位老师 ${anchor.name} 后面（虚拟秒级队列时间已更新）。`;
+  }
   if(r.moveToPosition){
     // 数字对数字：先按执行当下的队列解析来源，再插到目标位置之后；0代表队首。
     const currentActive=getTherapistQueueShop(shopCode).filter(item=>!item.isOut);
