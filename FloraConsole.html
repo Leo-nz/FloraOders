@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v333.html | Break老师按变更前队列锚点插入 -->
+<!-- VERSION: FloraConsole_v336.html | book上课渐变；专属订单全程虚线边框 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v331">
+<meta name="flora-console-version" content="v336">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -27,6 +27,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .logo{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:var(--gray-900)}
 .logo svg{width:24px;height:24px;flex-shrink:0}
 .header-actions{display:flex;gap:8px;flex-wrap:wrap}
+.header-order-count{display:inline-flex;align-items:center;white-space:nowrap;padding:0 5px;font-size:12px;font-weight:400;color:var(--gray-400)}
+.header-order-count strong{margin-left:4px;color:var(--gray-400);font-weight:400;font-variant-numeric:tabular-nums}
 .main{padding:16px 0 48px}
 .main > * + *{margin-top:16px}
 .btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border-radius:var(--radius-sm);font-size:14px;font-weight:500;white-space:nowrap;transition:all .15s;min-height:40px}
@@ -699,6 +701,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       Flora订单统计台
     </div>
     <div class="header-actions">
+      <span class="header-order-count" id="headerOrderCount">总订单：<strong>0</strong></span>
       <button class="btn btn-outline" onclick="openShopMap()" title="校区编号映射表">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         <span>校区映射</span>
@@ -1622,6 +1625,18 @@ function getShopColor(code){
   if(idx===-1) return '#9ca3af';
   return COLORS[idx%COLORS.length];
 }
+// v336：时间轨道沿用图表的校区色；book转为上课中时用半透明渐变，与普通订单纯色区分。
+function getTimelineShopColors(code){
+  const color=getShopColor(String(code));
+  const m=String(color).match(/^#([0-9a-f]{6})$/i);
+  if(!m)return {current:'rgba(156,163,175,0.88)',bookCurrent:'linear-gradient(135deg,rgba(156,163,175,0.78),rgba(156,163,175,0.38))',future:'rgba(156,163,175,0.30)',border:'#6b7280'};
+  const n=parseInt(m[1],16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  return {current:`rgba(${r},${g},${b},0.88)`,bookCurrent:`linear-gradient(135deg,rgba(${r},${g},${b},0.78),rgba(${r},${g},${b},0.38))`,future:`rgba(${r},${g},${b},0.34)`,border:`rgb(${r},${g},${b})`};
+}
+// “专属”可能出现在订单备注或其他订单文本字段；只要订单数据中含该字样，边框全程虚线。
+function timelineOrderHasExclusive(o){
+  try{return JSON.stringify(o||{}).includes('专属');}catch(_){return String(o?.note||'').includes('专属');}
+}
 
 // ============================================================
 // v220 老师队列：完全由最近历史订单实时计算，不再保存/维护手动轮转事件。
@@ -2194,11 +2209,17 @@ function setTherapistStatsView(view){
   }
   if(view==='queues')renderTherapistTurnQueue();
 }
+function updateHeaderOrderCount(){
+  const el=document.getElementById("headerOrderCount");
+  if(el)el.innerHTML=`总订单：<strong>${orders.length}</strong>`;
+}
+
 // ============================================================
 // 全局渲染
 // ============================================================
 // v226：不再后台定时全量重绘队列；数据更新或进入对应页面时正常刷新。
 function renderAll(queueSnapshot=null){
+  updateHeaderOrderCount();
   renderShopSelects();
   renderToday();
   renderTherapistTurnQueue(queueSnapshot);
@@ -8546,7 +8567,7 @@ function renderTimelineShop(shopCode,wrapId,nowLineId,nowTextId){
       const width=durationMinutes*pxPerMinute;
 
       const block=document.createElement('div');
-      block.className='timeline-block'+(String(o.note||'').includes('专属')?' exclusive-order':'');
+      block.className='timeline-block'+(timelineOrderHasExclusive(o)?' exclusive-order':'');
       block.style.left=left+'px';
       block.style.width=width+'px';
       block.style.border='1px solid rgba(0,0,0,0.15)';
@@ -8566,16 +8587,15 @@ function renderTimelineShop(shopCode,wrapId,nowLineId,nowTextId){
       const isNearFuture=start>nowMinutes&&(start-nowMinutes)<=10;
       const isFuture=start>nowMinutes;
       const phase=timelineBlockPhase(start,end,nowMinutes);
-      const timelineFill=isCurrent?blocksbcing:(isNearFuture?blocksbcclose:(isFuture?blocksbcfuture:blocksbced));
-      const bookStateFill=(isCurrent?blocksbcbookCurrent:timelineFill);
-      const bookFillColor=softenBlockFill(bookStateFill);
-      const yellowFill='#FDE68A', yellowBorder='#92400E', endedFill='#D1D5DB', endedBorder='#6B7280';
-      block.style.background=phase==='yellow'?yellowFill:(phase==='ended'?endedFill:(isBook?bookFillColor:timelineFill));
-      block.style.color=phase==='yellow'?'#1F2937':'#FFF'; // v218：黄色底使用深色字体，其他状态沿用原白色字体。
-      if(phase==='yellow') block.style.border=`1px solid ${yellowBorder}`;
+      const shopColors=getTimelineShopColors(o.shopCode);
+      const timelineFill=(isBook&&isCurrent)?shopColors.bookCurrent:(isCurrent?shopColors.current:(isNearFuture?blocksbcclose:(isFuture?shopColors.future:blocksbced)));
+      const yellowFill='#FDE68A', endedFill='#D1D5DB', endedBorder='#6B7280';
+      block.style.background=phase==='yellow'?yellowFill:(phase==='ended'?endedFill:timelineFill);
+      block.style.color=phase==='yellow'?'#1F2937':'#FFF';
+      if(phase==='yellow') block.style.border=`1px solid ${shopColors.border}`;
       else if(phase==='ended') block.style.border=`1px solid ${endedBorder}`;
-      else if(isBook) block.style.border=`1px solid ${solidBlockBorder(bookStateFill)}`;
-      if(String(o.note||'').includes('专属')) block.style.setProperty('--exclusive-border-color',phase==='yellow'?yellowBorder:(phase==='ended'?endedBorder:(isBook?solidBlockBorder(bookStateFill):'rgba(0,0,0,0.15)'))); // v216：专属虚线随黄/灰状态加深。
+      else block.style.border=`1px solid ${shopColors.border}`;
+      if(timelineOrderHasExclusive(o)) block.style.setProperty('--exclusive-border-color',phase==='ended'?endedBorder:shopColors.border);
       // v300：仅 Ctrl+X 教室时间轴色块显示老师姓名；预约队列（按老师）保持 v298 原样。
       block.textContent=String(o.sales||'').replace(/book/ig,'').trim();
 
@@ -8719,7 +8739,7 @@ function renderTimelineFuture(){
       const width=durationMinutes*pxPerMinute;
 
       const block=document.createElement('div');
-      block.className='timeline-block'+(String(o.note||'').includes('专属')?' exclusive-order':'');
+      block.className='timeline-block'+(timelineOrderHasExclusive(o)?' exclusive-order':'');
       block.style.left=left+'px';
       block.style.width=width+'px';
       block.style.border='1px solid rgba(0,0,0,0.15)';
@@ -8742,18 +8762,17 @@ function renderTimelineFuture(){
       const isFuture=start>nowMinutes;
       const isEnded=end<nowMinutes;
       const phase=timelineBlockPhase(start,end,nowMinutes);
+      const shopColors=getTimelineShopColors(o.shopCode);
 
-      // v217：黄色仅限开始前15分钟；正在进行时恢复普通订单绿色 / book 预约蓝色，结束后转灰。
-      const timelineFill=isCurrent?blocksbcing:(isEnded?blocksbced:(isNearFuture?blocksbcclose:blocksbcfuture));
-      const bookStateFill=(isCurrent?blocksbcbookCurrent:timelineFill);
-      const bookFillColor=softenBlockFill(bookStateFill);
-      const yellowFill='#FDE68A', yellowBorder='#92400E', endedFill='#D1D5DB', endedBorder='#6B7280';
-      block.style.background=phase==='yellow'?yellowFill:(phase==='ended'?endedFill:(isBook?bookFillColor:timelineFill));
-      block.style.color=phase==='yellow'?'#1F2937':'#FFF'; // v218：黄色底使用深色字体，其他状态沿用原白色字体。
-      if(phase==='yellow') block.style.border=`1px solid ${yellowBorder}`;
+      // v336：book上课中使用校区色半透明渐变；普通订单仍为纯色，完成后统一灰色。
+      const timelineFill=(isBook&&isCurrent)?shopColors.bookCurrent:(isCurrent?shopColors.current:(isNearFuture?blocksbcclose:(isFuture?shopColors.future:blocksbced)));
+      const yellowFill='#FDE68A', endedFill='#D1D5DB', endedBorder='#6B7280';
+      block.style.background=phase==='yellow'?yellowFill:(phase==='ended'?endedFill:timelineFill);
+      block.style.color=phase==='yellow'?'#1F2937':'#FFF';
+      if(phase==='yellow') block.style.border=`1px solid ${shopColors.border}`;
       else if(phase==='ended') block.style.border=`1px solid ${endedBorder}`;
-      else if(isBook) block.style.border=`1px solid ${solidBlockBorder(bookStateFill)}`;
-      if(String(o.note||'').includes('专属')) block.style.setProperty('--exclusive-border-color',phase==='yellow'?yellowBorder:(phase==='ended'?endedBorder:(isBook?solidBlockBorder(bookStateFill):'rgba(0,0,0,0.15)'))); // v216：专属虚线随黄/灰状态加深。
+      else block.style.border=`1px solid ${shopColors.border}`;
+      if(timelineOrderHasExclusive(o)) block.style.setProperty('--exclusive-border-color',phase==='ended'?endedBorder:shopColors.border);
 
       const minutesLeft=Math.max(0,start-nowMinutes);
       const secondField=getGuestTail(o)||String(o.room ?? '').trim();
