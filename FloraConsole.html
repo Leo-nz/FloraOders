@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v336.html | book上课渐变；专属订单全程虚线边框 -->
+<!-- VERSION: FloraConsole_v339.html | 修复Break状态被72小时名单清理提前删除 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v336">
+<meta name="flora-console-version" content="v339">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -691,6 +691,35 @@ input,select,textarea{font-family:inherit;font-size:16px}
 #therapistStatsView{max-width:190px;padding:6px 8px;border:1px solid var(--gray-300);border-radius:6px;background:#fff;font-size:12px}
 @media(max-width:600px){.turn-queue-strip{gap:4px;padding:7px}.turn-queue-chip{min-width:60px;padding:5px 6px}}
 </style>
+<style id="v338-mini-responsive">
+/* v338：mini页面统一以590px内容宽度布局；右侧额外预留14px，避免滚动条/覆盖层遮挡。 */
+@media(max-width:660px){
+  html,body{width:100%;min-width:604px;max-width:604px;overflow-x:hidden;}
+  .container{width:604px;min-width:604px;max-width:604px;margin-left:0;margin-right:0;padding-left:0;padding-right:14px;}
+  .main,.header-inner{width:604px;min-width:604px;max-width:604px;}
+  .tab-content{width:590px;min-width:590px!important;max-width:590px;}
+  #checkResult,.check-result-panel,.parse-result{width:100%;max-width:100%;min-width:0;}
+  #checkResult .card,.check-result-panel .card{width:100%;max-width:100%;min-width:0;}
+  #checkResult .card-body,.check-result-panel .card-body{width:100%;max-width:100%;min-width:0;padding-right:16px;}
+  #checkResult .chart-wrap,#checkResult .chart-wrap svg{width:100%;max-width:100%;min-width:0;}
+  .container *,.tab-content *{min-width:0;max-width:100%;}
+  .tab-content{min-width:590px!important;}
+  .tab-content .card,.tab-content .card-body,.tab-content .card-header,
+  .tab-content .panel,.tab-content .section,.tab-content .grid,
+  .tab-content .chart-wrap,.tab-content .table-wrap{max-width:100%;}
+  .tab-content .card-body{padding-left:10px;padding-right:16px;}
+  .header-inner{align-items:flex-start;gap:8px;}
+  .header-actions{max-width:100%;flex-wrap:wrap;}
+  .chart-wrap{overflow-x:hidden!important;}
+  .chart-wrap>svg,.chart-wrap svg{display:block;max-width:100%;min-width:0!important;height:auto;}
+  .order-table{width:100%;min-width:0!important;table-layout:fixed;}
+  .order-table th,.order-table td{padding:6px 5px;white-space:normal;overflow-wrap:anywhere;}
+  .table-wrap{max-width:100%;overflow-x:hidden!important;}
+  .check-card,.parse-item,.check-result-item{min-width:0;max-width:100%;}
+  img,canvas,iframe,video{max-width:100%;}
+  input,select,textarea{max-width:100%;}
+}
+</style>
 </head>
 <body>
 
@@ -822,7 +851,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div class="parse-help-title">1. 录入订单：基本格式</div>
             <div><strong>普通订单：</strong><code>[校区编号] 老师,序号,金额,时长,房间/标记,备注,客人尾号,时间</code>。校区编号可省略：在「老师昵称映射」中为标准姓名设置所属校区后，直接写姓名即可自动归校区。</div>
             <div class="parse-help-example"><code>daisy,3,160,60,4,1107</code> → 若映射中 daisy 属于校区4，则自动归入41号校区。<br><code>7 daisy,3,160,60,4,1107</code> → 明确写了校区7，因此以校区7为准。</div>
-            <div><strong>完整格式示例：</strong><code>7 lenabook,1,250,60,过来选,3457v,1200</code>。字段依次是校区、老师/预约标记、序号、金额、时长、房间或标记/备注、客人尾号、时间。book 表示预约。</div>
+            <div><strong>完整格式示例：</strong><code>4 qianbook,7,280,60,喷水，红色内衣和长袜,2140,2000,x</code>。预约回填字段依次是校区、老师/预约标记、序号、金额、时长、备注、客人尾号、时间、删除标记 x；备注与尾号分开填写，不再使用“尾号(备注)”格式。book 表示预约。</div>
             <div><strong>无序号格式：</strong><code>4 neha,160,60,3538(jbh),1500</code>。系统自动分配序号；括号中的 j/b/h 分别表示接线、银行转账和一瓶蜂蜜。</div>
             <div>金额和时长可以互换；金额可留空、写 <code>-</code> 或 <code>x</code> 表示价格未知。字段允许留空，但要保留逗号分隔符。时间常用四位 HHMM，例如 <code>1500</code>；三位旧时间也兼容，1～2位数字表示从解析时刻起的分钟偏移。</div>
           </div>
@@ -859,6 +888,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div class="parse-help-title">6. set 队列命令</div>
             <div><code>set 1 2</code> → 将当前第1位移动到当前第2位后面；原第2位升为第1位。<code>set 7 1</code> → 将当前第7位移动到当前第1位后面。<code>set 7 0</code> → 将当前第7位直接移动到队列第1位（0代表队首）。</div>
             <div><code>set name1 name2</code> → 将当前队列中的 name1 移到 name2 后面；也支持数字来源，例如 <code>set 7 ni</code> 将当前第7位移到 ni 后面。中间老师依次前移；两人必须在同一校区的当前正常队列中。</div>
+            <div><strong>整队自定义排序：</strong><code>set name1 name2 name3 name4 ...</code> → 将指定校区正常队列按输入姓名顺序排列；未列出的老师自动接在后面，并保持彼此原来的相对顺序。默认校区为4；指定校区写作 <code>set 7 name1 name2 name3</code> 或 <code>set 4 name1 name2 name3</code>。姓名必须是该校区当前正常队列中的老师，不能重复；Break/Out人员不参与整队排序。示例：<code>set adela kitty ni qian daisy</code>。</div>
             <div><code>set ivy 7</code> → 将 Ivy 放在当前第7位老师后面；<code>set adela 0</code> → 将 Adela 移到队首。即使她不在最近72小时名单，也会建立临时占位，并使用虚拟秒级排序时间固定在指定位置，不跟随其他老师移动。</div>
             <div><code>set 1 out</code> / <code>set ivy out</code> → 临时 Out，保持原队列位置并显示60分钟倒计时；再次执行可重新计时，60分钟未续期自动转入 Break。Out期间接到实际订单，立即取消倒计时并按正常规则移动到队尾。</div>
             <div>人工移动通过独立的虚拟队列时间排序：真实订单时间仍精确到分钟且不会修改；只有人工 set 时才给队列排序时间增加秒数。即使多人真实订单时间相同，也能用秒级时间准确插入；虚拟秒不进入订单、预约显示或统计。</div>
@@ -883,8 +913,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
           <div class="parse-help-section">
             <div class="parse-help-title">8. chart 统计图命令</div>
             <div><strong>老师最近N天折线图：</strong><code>chart 7 truda</code>；多位老师用逗号分隔，例如 <code>chart 7 truda,ella o</code>。天数范围1～365，末尾 <code>o</code> 按订单数，<code>m</code> 按金额。</div>
-            <div><strong>Break请假记录：</strong><code>set 老师 break</code> 手动进入Break；<code>set 老师 out</code> 一小时后自动进入Break；<code>set 老师 in</code> 或 <code>set 老师 4</code> 移回队列时都会记录返回时间。<code>check break</code> / <code>check break kitty</code> 查询休息记录；可加开始和结束日期。<code>chart break kitty</code> 显示最近30天按小时的休息时段与累计小时数。Break期间如有真实订单，将按订单发生时间自动结束Break；后期补录或修改订单也会修正Break结束时间。Break历史随订单数据一并写入每日JSON备份，自动清理已结束且超过60天的记录。</div>
-            <div><strong>休息日统计：</strong><code>check holiday truda</code> 列出老师最近30个完整自然日的休息日期；可指定开始和结束日期。<code>chart truda</code> 或 <code>chart holiday truda</code> 显示最近30天每日订单数折线图，并统计天数、零订单天数；也可用 chart holiday 指定日期范围。<code>chart holiday</code> 保留全部老师休息天数排名。</div>
+            <div><strong>Break请假记录：</strong><code>set 老师 break</code> 手动进入Break；<code>set 老师 out</code> 一小时后自动进入Break；<code>set 老师 in</code> 或 <code>set 老师 4</code> 移回队列时都会记录返回时间。<code>check break</code> / <code>check break kitty</code> 查询休息记录；可加开始和结束日期。<code>chart break</code> 按老师Break累计时长从多到少显示柱状排名；<code>chart break 7</code> 只统计7号校区。<code>chart break kitty</code> 显示该老师最近30天的每日Break时段；每天最多一行，同一天多次Break显示在同一行的不同时间位置，没有Break的日期不显示；跨天Break按自然日切分，前一天结束于24:00、后一天从00:00开始，未返回记录持续显示到当前时间。可指定日期范围，例如 <code>chart break kitty 11-01 12-11</code>。图表上方显示有Break的天数、Break总段数和累计休息小时数；悬停橙色区间可查看每段时间。Break期间如有真实订单，将按订单发生时间自动结束Break；后期补录或修改订单也会修正Break结束时间。Break历史随订单数据一并写入每日JSON备份；已结束记录保留60天，未结束的Break持续保留。</div>
+            <div><strong>休息日统计：</strong><code>check holiday truda</code> 列出老师最近30个完整自然日的休息日期；<code>check holiday 4</code> 只统计4号校区全部老师并按休息天数从多到少排名；老师查询可指定开始和结束日期。<code>chart truda</code> 或 <code>chart holiday truda</code> 显示最近30天每日订单数折线图，并统计天数、零订单天数；也可用 chart holiday 指定日期范围。<code>chart holiday</code> 按老师Holiday天数从多到少显示柱状排名；<code>chart holiday 4</code> 只统计4号校区。</div>
+            <div><strong>时段工作计数：</strong>执行 <code>check HHMM-HHMM</code> 查询指定时段；“时段订单数”按订单时长折算：每笔订单先计1，超过60分钟后，每增加一个不足或完整的60分钟再加1。例：60分钟计1，120分钟计2，150分钟计3；时长未知按1计。总计、各校区和各老师的时段订单数均使用此规则；标题中的“实际订单”仍显示真实订单笔数。book预约和已取消订单不计入。</div>
             <div><strong>日期范围排名柱图：</strong><code>chart 10-1 10-31</code>；加校区编号只统计该校区，例如 <code>chart 10-1 10-31 4 o</code>。</div>
             <div><strong>标记统计：</strong><code>chart h 11-1 11-10</code>；蜂蜜图按 h 的实际瓶数累计（如 <code>hhh</code> 计3瓶），也可组合标记，例如 <code>chart yv 11-2 11-12 7</code>。末尾可指定校区编号。</div>
             <div>图表排除 book 预约和已取消订单；价格未知订单计入订单数，不计入金额。日期范围包含首尾日期；未写年份时按当前年份解释，跨年范围自动识别。</div>
@@ -1914,11 +1945,9 @@ function getTherapistQueueSnapshot(now=new Date()){
           person.mode='break';person.breakAt=new Date(now).toISOString();delete person.expiresAt;startTherapistBreakRecord(shopCode,person,now);saveData();
         }
       }
-      if(person.mode!=='out'){
-        const latest=latestActualOrder.get(person.key);
-        const expiryBase=latest?.dt?.getTime() ?? Date.parse(person.breakAt||person.outAt||'');
-        if(!Number.isFinite(expiryBase)||expiryBase<rosterCutoff)outList.splice(i,1);
-      }
+      // v339：正式 Break 是持续离岗状态，不参与72小时队列名单清理。
+      // 只有 reconcileTherapistBreakHistoryWithOrders() 找到 Break 开始之后的有效正式订单，
+      // 或用户执行 set name in，才会结束 Break；更早的历史订单不能让刚设置的 Break 立即失效。
     }
     outList.forEach(person=>{
       if(!person||!person.key)return;
@@ -2880,6 +2909,12 @@ function getCheckPeriodStats(range){
     return (String(o.date)===baseDate && mins>=startMinutes) ||
            (String(o.date)===nextDate && mins<=endMinutes);
   });
+  // 时段工作计数：每笔订单至少计1；超过60分钟的部分按每个开始的额外小时再加1。
+  // 例如60分钟=1，120分钟=2，150分钟=3；未知/无效时长仍按1计。
+  const getPeriodOrderUnits=o=>{
+    const duration=Number(o?.duration);
+    return Number.isFinite(duration)&&duration>0?Math.max(1,Math.ceil(duration/60)):1;
+  };
   const shops={};
   // 已登记校区均列出，即使该时段为 0 单；今天有订单但尚未登记的校区也自动加入。
   Object.keys(shopMap||{}).forEach(code=>{
@@ -2896,7 +2931,7 @@ function getCheckPeriodStats(range){
     const code=String(o.shopCode??'');
     if(!code) return;
     if(!shops[code]) shops[code]={name:String(o.shopName||getShopName(code)),count:0,amount:0};
-    shops[code].count++;
+    shops[code].count+=getPeriodOrderUnits(o);
     if(!o.amountUnknown){
       const amount=Number(o.amount);
       if(Number.isFinite(amount)){shops[code].amount+=amount;totalAmount+=amount;}
@@ -2923,7 +2958,7 @@ function getCheckPeriodStats(range){
       row={shopCode, sales:displayName, count:0, amount:0};
       therapistMap.set(key,row);
     }
-    row.count++;
+    row.count+=getPeriodOrderUnits(o);
     if(!o.amountUnknown){
       const amount=Number(o.amount);
       if(Number.isFinite(amount)) row.amount+=amount;
@@ -2941,11 +2976,8 @@ function getCheckPeriodStats(range){
     if(a.count!==b.count) return b.count-a.count;
     return a.sales.localeCompare(b.sales,undefined,{sensitivity:'base'});
   });
-  const billingUnits=periodOrders.reduce((sum,o)=>{
-    const duration=Number(o?.duration);
-    return sum+(Number.isFinite(duration)&&duration>0?Math.max(1,Math.ceil(duration/60)):1);
-  },0);
-  return {date:baseDate,endDate:crossesMidnight?nextDate:baseDate,crossesMidnight,start:range.start,end:range.end,startMinutes,endMinutes,count:periodOrders.length,billingUnits,amount:totalAmount,shopRows,therapistRows,orders:periodOrders};
+  const billingUnits=periodOrders.reduce((sum,o)=>sum+getPeriodOrderUnits(o),0);
+  return {date:baseDate,endDate:crossesMidnight?nextDate:baseDate,crossesMidnight,start:range.start,end:range.end,startMinutes,endMinutes,count:billingUnits,actualCount:periodOrders.length,billingUnits,amount:totalAmount,shopRows,therapistRows,orders:periodOrders};
 }
 
 function setPeriodTherapistMetric(metric){
@@ -3040,10 +3072,10 @@ function renderCheckPeriodResult(stats){
   const startText=formatTime(String(stats.start).padStart(4,'0'));
   const endText=formatTime(String(stats.end).padStart(4,'0'));
   const periodDateLabel=stats.crossesMidnight?`${stats.date} ${startText}～${stats.endDate} ${endText}`:`${stats.date} ${startText}～${endText}`;
-  let html=`<div class="check-panel-head"><div class="check-panel-title">时段统计 · ${escapeHtml(periodDateLabel)} · 非 book 订单共 ${stats.count} 条 · 金额合计 ¥${stats.amount.toFixed(2)}</div></div>`;
+  let html=`<div class="check-panel-head"><div class="check-panel-title">时段统计 · ${escapeHtml(periodDateLabel)} · 非 book 实际订单 ${stats.actualCount??stats.orders?.length??stats.count} 条 · 折算订单数 ${stats.count} · 金额合计 ¥${stats.amount.toFixed(2)}</div></div>`;
   html+='<div class="period-check-panel-body">';
   html+=`<div class="period-check-summary">
-    <div class="stat-card"><span class="stat-label">时段订单数</span><span class="stat-value">${stats.count}<span style="font-size:13px;color:var(--gray-400);font-weight:400;margin-left:6px;vertical-align:middle">${(stats.billingUnits??stats.count)*2.5}</span></span><span class="stat-sub">按时长折算，不含 book 预约</span></div>
+    <div class="stat-card"><span class="stat-label">时段订单数</span><span class="stat-value">${stats.count}<span style="font-size:13px;color:var(--gray-400);font-weight:400;margin-left:6px;vertical-align:middle">${(stats.billingUnits??stats.count)*2.5}</span></span><span class="stat-sub">每笔至少1；每增加不足/满60分钟再加1，不含 book 预约</span></div>
     <div class="stat-card"><span class="stat-label">时段金额</span><span class="stat-value income">¥${stats.amount.toFixed(2)}</span><span class="stat-sub">不含价格未知订单金额</span></div>
   </div>`;
   html+=renderPeriodCheckShopColumns(stats);
@@ -3072,7 +3104,7 @@ function renderCheckPeriodOverviewStats(){
   if(count) count.childNodes[0].nodeValue=String(stats.count)+' ';
   if(countCalc) countCalc.textContent=String((stats.billingUnits??stats.count)*2.5);
   if(amount) amount.textContent='¥'+stats.amount.toFixed(2);
-  if(countSub) countSub.textContent='不含 book 预约';
+  if(countSub) countSub.textContent='按时长折算，不含 book 预约';
   if(amountSub) amountSub.textContent='仅累计有明确金额的订单';
   if(shopsWrap){
     shopsWrap.innerHTML=renderPeriodCheckShopColumns(stats,true);
@@ -3251,22 +3283,29 @@ function holidayCanonicalName(value){
   const mapped=Object.entries(therapistMap||{}).find(([nickname,standard])=>normalizeChartTherapistName(nickname)===key||normalizeChartTherapistName(standard)===key);
   return String(mapped?.[1]||clean).trim();
 }
-function renderHolidayChart(requestedName=''){
+function holidayTeacherShopCode(name){
+  const target=normalizeChartTherapistName(holidayCanonicalName(name));
+  for(const [teacher,code] of Object.entries(therapistShopMap||{})){
+    if(normalizeChartTherapistName(holidayCanonicalName(teacher))===target)return String(code||'').trim();
+  }
+  return '';
+}
+function renderHolidayChart(requestedName='',requestedShop=''){
   const end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()-1); // 不把尚未结束的今天误算为休息日
   const start=new Date(end);start.setDate(start.getDate()-29);
   const startDate=formatDate(start),endDate=formatDate(end),dates=[];
   for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1))dates.push(formatDate(d));
   const names=new Map();
   const addName=name=>{const canonical=holidayCanonicalName(String(name||'').trim());const key=normalizeChartTherapistName(canonical);if(key&&!names.has(key))names.set(key,canonical);};
-  Object.keys(therapistShopMap||{}).forEach(addName);
-  Object.values(therapistMap||{}).forEach(addName);
+  Object.keys(therapistShopMap||{}).forEach(name=>{if(!requestedShop||holidayTeacherShopCode(name)===String(requestedShop))addName(name);});
+  Object.values(therapistMap||{}).forEach(name=>{if(!requestedShop||holidayTeacherShopCode(name)===String(requestedShop))addName(name);});
   const orderWorkDays=new Map();
   orders.forEach(o=>{
     if(!o||o.status==='canceled'||o.status==='cancelled'||!o.date||o.date<startDate||o.date>endDate||!o.sales)return;
     const minute=holidayClockMinutes(o.time);
     if(minute===null||minute<9*60||minute>21*60+30)return;
     const name=holidayCanonicalName(String(o.sales).trim());const key=normalizeChartTherapistName(name);
-    if(!key)return;
+    if(!key|| (requestedShop&&holidayTeacherShopCode(name)!==String(requestedShop)))return;
     if(!names.has(key))names.set(key,name);
     if(!orderWorkDays.has(key))orderWorkDays.set(key,new Set());
     orderWorkDays.get(key).add(o.date);
@@ -3286,7 +3325,7 @@ function renderHolidayChart(requestedName=''){
   }else rows.sort((a,b)=>b.restCount-a.restCount||a.name.localeCompare(b.name,'zh-CN'));
   const totalRest=rows.reduce((sum,row)=>sum+row.restCount,0);
   const wrap=document.getElementById('checkResult');if(!wrap)return;wrap.classList.remove('hidden');
-  const periodNote=`${startDate} ～ ${endDate}（最近30个完整自然日；每天09:00～21:30）`;
+  const periodNote=`${startDate} ～ ${endDate}（最近30个完整自然日；每天09:00～21:30）${requestedShop?' · '+getShopName(requestedShop):' · 全部校区'}`;
   if(requestedName){
     const row=rows[0];
     const datesHtml=row.restDates.length?row.restDates.map(date=>`<span style="display:inline-flex;padding:5px 8px;margin:3px;border-radius:6px;background:var(--gray-100);font-size:12px">${date}</span>`).join(''):'<span style="color:var(--gray-500)">这30天内没有符合条件的休息日</span>';
@@ -3294,7 +3333,7 @@ function renderHolidayChart(requestedName=''){
   }else{
     const max=Math.max(1,...rows.map(row=>row.restCount));
     const items=rows.map((row,index)=>`<div style="display:grid;grid-template-columns:minmax(90px,150px) minmax(50px,1fr) 54px;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--gray-100)"><div style="font-weight:650;overflow-wrap:anywhere">${escapeHtml(row.name)}</div><div style="height:14px;background:var(--gray-100);border-radius:8px;overflow:hidden"><div style="height:100%;width:${row.restCount/max*100}%;background:#4f7fc7;border-radius:8px"></div></div><div style="text-align:right;font-weight:750;font-variant-numeric:tabular-nums">${row.restCount}天</div></div>`).join('');
-    wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">全部老师 · 休息天数排名</div><div style="font-size:12px;color:var(--gray-500)">${periodNote}</div></div><div class="card-body"><div class="chart-command-summary"><div class="stat-card"><span class="stat-label">老师人数</span><span class="stat-value">${rows.length}</span><span class="stat-sub">当前人员映射及近30天有订单人员</span></div><div class="stat-card"><span class="stat-label">累计休息人天</span><span class="stat-value">${totalRest}</span><span class="stat-sub">所有人员休息天数相加</span></div></div>${rows.length?items:'<div class="empty-state" style="padding:20px">没有找到老师名单或有效订单。</div>'}<div style="font-size:11px;color:var(--gray-500);margin-top:10px">按休息天数从高到低排列；同天有多笔订单只算一个有订单日。预约和普通订单均计为当天有订单；已取消订单及09:00～21:30以外的订单不计入。</div></div></div>`;
+    wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">${requestedShop?escapeHtml(getShopName(requestedShop))+' · ':''}老师 Holiday 天数排名</div><div style="font-size:12px;color:var(--gray-500)">${periodNote}</div></div><div class="card-body"><div class="chart-command-summary"><div class="stat-card"><span class="stat-label">老师人数</span><span class="stat-value">${rows.length}</span><span class="stat-sub">当前人员映射及近30天有订单人员</span></div><div class="stat-card"><span class="stat-label">累计休息人天</span><span class="stat-value">${totalRest}</span><span class="stat-sub">所有人员休息天数相加</span></div></div>${rows.length?items:'<div class="empty-state" style="padding:20px">没有找到老师名单或有效订单。</div>'}<div style="font-size:11px;color:var(--gray-500);margin-top:10px">按休息天数从高到低排列；同天有多笔订单只算一个有订单日。预约和普通订单均计为当天有订单；已取消订单及09:00～21:30以外的订单不计入。</div></div></div>`;
   }
 }
 
@@ -3354,34 +3393,89 @@ function renderBreakCheck(name='',range=null){
 function renderBreakChart(name,range){
   const rows=getBreakHistoryRows(name,range);
   const wrap=document.getElementById('checkResult');if(!wrap)return;wrap.classList.remove('hidden');
-  const now=Date.now(),hours=r=>Math.max(0,(Date.parse(r.returnAt||new Date(now).toISOString())-Date.parse(r.breakAt))/3600000);
-  const total=rows.reduce((sum,r)=>sum+hours(r),0);
-  const left=100,plot=900,rowH=42,top=38,H=top+Math.max(rows.length,1)*rowH+45;
-  let svg=`<svg viewBox="0 0 1080 ${H}" role="img" aria-label="Break休息时间图" style="width:100%;min-width:700px;height:auto">`;
+  const now=Date.now();
+  // 按自然日聚合：同一天多段Break画在同一行；跨日记录按当天边界拆分显示。
+  const dayMap=new Map();
+  rows.forEach(r=>{
+    const start=Date.parse(r.breakAt),finish=Date.parse(r.returnAt||new Date(now).toISOString());
+    if(!Number.isFinite(start)||!Number.isFinite(finish)||finish<=start)return;
+    let cursor=new Date(start);cursor.setHours(0,0,0,0);
+    const last=new Date(finish-1);last.setHours(0,0,0,0);
+    while(cursor<=last){
+      // 使用本地日历日边界，避免固定24小时在夏令时切换日产生偏差。
+      const dayStart=cursor.getTime();
+      const nextDay=new Date(cursor);nextDay.setDate(nextDay.getDate()+1);nextDay.setHours(0,0,0,0);
+      const dayEnd=nextDay.getTime();
+      const segStart=Math.max(start,dayStart),segEnd=Math.min(finish,dayEnd);
+      if(segEnd>segStart){
+        const key=formatDate(cursor);
+        if(!dayMap.has(key))dayMap.set(key,[]);
+        dayMap.get(key).push({record:r,start:segStart,end:segEnd});
+      }
+      cursor=nextDay;
+    }
+  });
+  const days=[...dayMap.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+  const dayTotal=days.reduce((sum,[,segments])=>sum+segments.reduce((n,seg)=>n+(seg.end-seg.start)/3600000,0),0);
+  const left=100,plot=900,rowH=42,top=38,H=top+Math.max(days.length,1)*rowH+45;
+  let svg=`<svg viewBox="0 0 1080 ${H}" role="img" aria-label="Break每日休息时段图" style="display:block;width:100%;max-width:100%;min-width:0;height:auto">`;
   for(let h=0;h<=24;h+=1){
     const x=left+plot*h/24;
     svg+=`<line x1="${x}" y1="${top-15}" x2="${x}" y2="${H-28}" stroke="${h>=9&&h<=21?'#e2e8f0':'#f1f5f9'}"/><text x="${x}" y="17" text-anchor="middle" font-size="11" fill="#64748b">${String(h).padStart(2,'0')}:00</text>`;
   }
-  rows.forEach((r,i)=>{
-    const d=new Date(r.breakAt),end=r.returnAt?new Date(r.returnAt):new Date(now);
-    const a=d.getHours()+d.getMinutes()/60,b=end.getHours()+end.getMinutes()/60;
-    const x=left+plot*a/24,w=Math.max(2,plot*Math.max(0,b-a)/24),y=top+i*rowH;
-    svg+=`<text x="${left-8}" y="${y+17}" text-anchor="end" font-size="11" fill="#334155">${escapeHtml(r.name||r.key)} ${String(r.breakAt).slice(5,10)}</text><rect x="${left}" y="${y}" width="${plot*9/24}" height="22" rx="3" fill="#dcfce7"/><rect x="${left+plot*9/24}" y="${y}" width="${plot*12.5/24}" height="22" rx="3" fill="#dbeafe"/><rect x="${x}" y="${y+2}" width="${w}" height="18" rx="4" fill="#f59e0b"><title>${escapeHtml(r.name)}：${d.toLocaleTimeString('zh-NZ',{hour:'2-digit',minute:'2-digit'})} 至 ${r.returnAt?end.toLocaleTimeString('zh-NZ',{hour:'2-digit',minute:'2-digit'}):'现在'}；${hours(r).toFixed(2)}小时</title></rect><text x="${left+plot+8}" y="${y+16}" font-size="11" fill="#475569">${hours(r).toFixed(2)}h</text>`;
+  days.forEach(([date,segments],i)=>{
+    const y=top+i*rowH;
+    svg+=`<text x="${left-8}" y="${y+17}" text-anchor="end" font-size="11" fill="#334155">${date.slice(5)}</text><rect x="${left}" y="${y}" width="${plot*9/24}" height="22" rx="3" fill="#dcfce7"/><rect x="${left+plot*9/24}" y="${y}" width="${plot*12.5/24}" height="22" rx="3" fill="#dbeafe"/>`;
+    let dayHours=0;
+    segments.forEach(seg=>{
+      const a=new Date(seg.start),b=new Date(seg.end);
+      const startHour=a.getHours()+a.getMinutes()/60+a.getSeconds()/3600;
+      // 跨日切分后的结束时间若正好是次日00:00，应按当天24:00绘制，
+      // 不能把0点当作当天的结束坐标，否则会出现负宽度并退化成开头的2px小黄块。
+      const endsAtNextMidnight=b.getHours()===0&&b.getMinutes()===0&&b.getSeconds()===0&&b.getMilliseconds()===0&&formatDate(b)!==formatDate(a);
+      const endHour=endsAtNextMidnight?24:(b.getHours()+b.getMinutes()/60+b.getSeconds()/3600+b.getMilliseconds()/3600000);
+      const x=left+plot*startHour/24,w=Math.max(2,plot*Math.max(0,endHour-startHour)/24);
+      const duration=(seg.end-seg.start)/3600000;dayHours+=duration;
+      const tip=`${escapeHtml(seg.record.name||seg.record.key)}：${a.toLocaleTimeString('zh-NZ',{hour:'2-digit',minute:'2-digit'})} 至 ${b.toLocaleTimeString('zh-NZ',{hour:'2-digit',minute:'2-digit'})}；${duration.toFixed(2)}小时`;
+      svg+=`<rect x="${x}" y="${y+2}" width="${w}" height="18" rx="4" fill="#f59e0b"><title>${tip}</title></rect>`;
+    });
+    svg+=`<text x="${left+plot+8}" y="${y+16}" font-size="11" fill="#475569">${dayHours.toFixed(2)}h · ${segments.length}段</text>`;
   });
   svg+='</svg>';
-  wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">${escapeHtml(name)} · Break休息时段</div><div style="font-size:12px;color:var(--gray-500)">${range.start} ～ ${range.end}</div></div><div class="card-body"><div class="chart-command-summary"><div class="stat-card"><span class="stat-label">休息次数</span><span class="stat-value">${rows.length}</span></div><div class="stat-card"><span class="stat-label">累计休息时间</span><span class="stat-value">${total.toFixed(2)} 小时</span></div></div><div class="chart-wrap">${svg}</div><div style="font-size:11px;color:var(--gray-500)">浅绿色：09:00前；浅蓝色：09:00～21:30工作时段；橙色：记录到的Break休息区间。每条记录右侧显示休息小时数。</div></div></div>`;
+  wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">${escapeHtml(name)} · 每日Break休息时段</div><div style="font-size:12px;color:var(--gray-500)">${range.start} ～ ${range.end}</div></div><div class="card-body"><div class="chart-command-summary"><div class="stat-card"><span class="stat-label">有Break的天数</span><span class="stat-value">${days.length}</span></div><div class="stat-card"><span class="stat-label">Break总段数</span><span class="stat-value">${rows.length}</span></div><div class="stat-card"><span class="stat-label">累计休息时间</span><span class="stat-value">${dayTotal.toFixed(2)} 小时</span></div></div><div class="chart-wrap" style="width:100%;max-width:100%;min-width:0;overflow-x:hidden">${svg}</div><div style="font-size:11px;color:var(--gray-500)">每天只显示一行；同一天多次Break会显示在同一行的不同时间位置。没有Break的日期不显示；跨午夜的Break会按日期拆分。浅绿色：09:00前；浅蓝色：09:00～21:30工作时段；橙色：Break区间，悬停可查看每段详情。</div></div></div>`;
 }
+function renderBreakRankChart(range,requestedShop=''){
+  const rows=getBreakHistoryRows('',range).filter(r=>!requestedShop||String(r.shopCode||'').trim()===String(requestedShop));
+  const totals=new Map();
+  rows.forEach(r=>{
+    const name=String(r.name||r.key||'').trim();if(!name)return;
+    const key=queueNormalizeName(r.key||name);
+    const start=Date.parse(r.breakAt),finish=Date.parse(r.returnAt||new Date().toISOString());
+    const rangeStart=Date.parse(range.start+'T00:00:00'),rangeEnd=Date.parse(range.end+'T23:59:59.999');
+    const clippedStart=Math.max(start,rangeStart),clippedEnd=Math.min(finish,rangeEnd);
+    const duration=Math.max(0,(clippedEnd-clippedStart)/3600000);
+    if(!Number.isFinite(duration)||duration<=0)return;
+    if(!totals.has(key))totals.set(key,{name,seconds:0,records:0});
+    const item=totals.get(key);item.seconds+=duration;item.records++;
+  });
+  const ranked=[...totals.values()].sort((a,b)=>b.seconds-a.seconds||a.name.localeCompare(b.name,'zh-CN'));
+  const max=Math.max(1,...ranked.map(x=>x.seconds));
+  const items=ranked.map((r,i)=>`<div style="display:grid;grid-template-columns:minmax(90px,150px) minmax(50px,1fr) 86px;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--gray-100)"><div style="font-weight:650;overflow-wrap:anywhere">${escapeHtml(r.name)}</div><div style="height:14px;background:var(--gray-100);border-radius:8px;overflow:hidden"><div style="height:100%;width:${r.seconds/max*100}%;background:#e99a25;border-radius:8px"></div></div><div style="text-align:right;font-weight:750;font-variant-numeric:tabular-nums">${r.seconds.toFixed(2)}h</div></div>`).join('');
+  const total=ranked.reduce((sum,r)=>sum+r.seconds,0),wrap=document.getElementById('checkResult');if(!wrap)return;wrap.classList.remove('hidden');
+  wrap.innerHTML=`<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">${requestedShop?escapeHtml(getShopName(requestedShop))+' · ':''}老师 Break 累计时长排名</div><div style="font-size:12px;color:var(--gray-500)">${range.start} ～ ${range.end}</div></div><div class="card-body"><div class="chart-command-summary"><div class="stat-card"><span class="stat-label">老师人数</span><span class="stat-value">${ranked.length}</span></div><div class="stat-card"><span class="stat-label">Break总时长</span><span class="stat-value">${total.toFixed(2)} 小时</span></div><div class="stat-card"><span class="stat-label">Break记录</span><span class="stat-value">${rows.length} 次</span></div></div>${items||'<div class="empty-state" style="padding:20px">该校区在此日期范围内没有Break记录。</div>'}<div style="font-size:11px;color:var(--gray-500);margin-top:10px">按累计Break时长从多到少排列；未结束的Break计算至当前时间。</div></div></div>`;
+}
+function wrapWidthForHolidayChart(){const host=document.getElementById('checkResult');if(!host)return 540;const cardBody=host.querySelector('.card-body');const width=(cardBody?.clientWidth||host.clientWidth||620);return Math.max(300,Math.floor(width-34));}
 function renderHolidayDailyChart(name,range){
   const target=holidayCanonicalName(name),key=normalizeChartTherapistName(target),dates=[];
   const a=new Date(range.start+'T00:00:00'),b=new Date(range.end+'T00:00:00');
   for(let d=new Date(a);d<=b;d.setDate(d.getDate()+1))dates.push(formatDate(d));
   const counts=dates.map(date=>orders.filter(o=>o&&o.status!=='canceled'&&o.status!=='cancelled'&&o.date===date&&normalizeChartTherapistName(holidayCanonicalName(o.sales))===key).length);
-  const max=Math.max(1,...counts),W=Math.max(760,dates.length*30),H=300,L=52,R=20,T=28,B=62,PW=W-L-R,PH=H-T-B;
-  let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:760px;height:auto" role="img" aria-label="${escapeHtml(name)}每日订单数折线图">`;
+  const max=Math.max(1,...counts),availableWidth=Math.max(300,(wrapWidthForHolidayChart())),W=availableWidth,H=310,L=38,R=18,T=28,B=78,PW=W-L-R,PH=H-T-B;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;max-width:100%;min-width:0;height:auto" role="img" aria-label="${escapeHtml(name)}每日订单数折线图">`;
   for(let i=0;i<=4;i++){const y=T+PH*i/4,val=Math.round(max*(4-i)/4);svg+=`<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="#e5e7eb"/><text x="${L-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#64748b">${val}</text>`;}
   const pts=counts.map((v,i)=>({x:L+(dates.length<=1?0:PW*i/(dates.length-1)),y:T+PH-(v/max)*PH,v}));
   if(pts.length)svg+=`<polyline fill="none" stroke="#2563eb" stroke-width="3" points="${pts.map(p=>`${p.x},${p.y}`).join(' ')}"/>`;
-  pts.forEach((p,i)=>{svg+=`<circle cx="${p.x}" cy="${p.y}" r="4" fill="#2563eb"><title>${dates[i]}：${p.v}单</title></circle><text x="${p.x}" y="${H-36}" text-anchor="middle" font-size="9" fill="#64748b">${dates[i].slice(5)}</text>`;});
+  pts.forEach((p,i)=>{const showDate=(i%2===0||i===pts.length-1);svg+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#2563eb"><title>${dates[i]}：${p.v}单</title></circle>${showDate?`<text x="${p.x}" y="${H-30}" text-anchor="end" transform="rotate(-48 ${p.x} ${H-30})" font-size="8" fill="#64748b">${dates[i].slice(5)}</text>`:''}`;});
   svg+='</svg>';
   const total=counts.reduce((x,y)=>x+y,0);
   const zeroDays=counts.filter(count=>count===0).length;
@@ -3394,13 +3488,18 @@ function handleChartCommand(text){
   const raw=String(text||'').trim();
   if(!/^chart(?:\s|$)/i.test(raw)) return false;
   let spec=raw.replace(/^chart\s*/i,'').trim();
-  const breakMatch=spec.match(/^break\s+(.+?)(?:\s+(\d{1,2}[-/]\d{1,2})(?:\s+(\d{1,2}[-/]\d{1,2}))?)?$/i);
+  const breakMatch=spec.match(/^break(?:\s+(.+?))?$/i);
   if(breakMatch){
-    const name=String(breakMatch[1]||'').trim(),rangeTokens=[breakMatch[2],breakMatch[3]].filter(Boolean);
+    let tail=String(breakMatch[1]||'').trim(),shop='';
+    const shopMatch=tail.match(/(?:^|\s)([147])$/);if(shopMatch){shop=shopMatch[1];tail=tail.slice(0,shopMatch.index).trim();}
+    const dateTokens=tail.match(/(?:^|\s)(\d{1,2}[-/]\d{1,2})(?:\s+(\d{1,2}[-/]\d{1,2}))?$/);
+    const rangeTokens=dateTokens?[dateTokens[1],dateTokens[2]].filter(Boolean):[];
+    if(dateTokens)tail=tail.slice(0,dateTokens.index).trim();
     const range=parseFloraDateRangeTokens(rangeTokens,30,true);
-    if(!name||!range){showToast('用法：chart break 老师 [开始日期 结束日期]','error');return true;}
+    if(!range){showToast('用法：chart break [老师] [开始日期 结束日期] [校区号]；例如 chart break 7','error');return true;}
     parseResults=[];const p=document.getElementById('parseResult');if(p)p.innerHTML='';
-    renderBreakChart(name,range);return true;
+    if(tail)renderBreakChart(tail,range);else renderBreakRankChart(range,shop);
+    return true;
   }
   const holidayRangeMatch=spec.match(/^holiday\s+(.+?)(?:\s+(\d{1,2}[-/]\d{1,2})(?:\s+(\d{1,2}[-/]\d{1,2}))?)?$/i);
   if(holidayRangeMatch){
@@ -3418,12 +3517,13 @@ function handleChartCommand(text){
   // 休息日统计：chart holiday [老师姓名]；不带姓名时列出全部老师排名。
   const holidayMatch=spec.match(/^holiday(?:\s+(.+))?$/i);
   if(holidayMatch){
-    const name=String(holidayMatch[1]||'').trim();
+    let name=String(holidayMatch[1]||'').trim(),shop='';
+    const shopMatch=name.match(/(?:^|\s)([147])$/);if(shopMatch){shop=shopMatch[1];name=name.slice(0,shopMatch.index).trim();}
     if(name.includes(',')){
-      showToast('chart holiday 姓名一次查询一位老师；查询全部人员请使用 chart holiday','error');return true;
+      showToast('chart holiday 姓名一次查询一位老师；查询全部人员请使用 chart holiday [校区号]','error');return true;
     }
     parseResults=[];const parseWrap=document.getElementById('parseResult');if(parseWrap)parseWrap.innerHTML='';
-    renderHolidayChart(name);return true;
+    renderHolidayChart(name,shop);return true;
   }
 
   // v209：标签汇总命令优先识别。支持单标签或组合标签，组合时与 check 一样采用 AND 条件。
@@ -3753,6 +3853,12 @@ function handleCheckCommand(text){
   }
 
   // check holiday 老师 [开始日期 结束日期]：列出该老师没有订单的日期。
+  const holidayShopOnly=keyword.match(/^holiday\s+([147])$/i);
+  if(holidayShopOnly){
+    const shop=holidayShopOnly[1],range=parseFloraDateRangeTokens([],30,false);
+    parseResults=[];const p=document.getElementById('parseResult');if(p)p.innerHTML='';
+    renderHolidayChart('',shop);return true;
+  }
   const holidayQuery=keyword.match(/^holiday\s+(.+?)(?:\s+(\d{1,2}[-/]\d{1,2})(?:\s+(\d{1,2}[-/]\d{1,2}))?)?$/i);
   if(holidayQuery){
     const name=String(holidayQuery[1]||'').trim();
@@ -4303,7 +4409,25 @@ function handleSetQueueCommand(text){
   // v254：姓名对姓名的相对排序。将 name1 移到 name2 紧后方，效果与数字位置调整一致。
   const namedParts=raw.split(/\s+/).slice(1);
   let namedShop='4';
-  if(namedParts.length===3 && /^\d+$/.test(namedParts[0])) namedShop=namedParts.shift();
+  // 兼容既有 set 4 name1 name2 相对移动语法；多人排序可用 set name1 name2 name3 或 set 4 name1 name2 name3。
+  if((namedParts.length===3||namedParts.length>=4) && /^\d+$/.test(namedParts[0])) namedShop=namedParts.shift();
+  if(namedParts.length>=3){
+    const active=getTherapistQueueShop(namedShop).filter(item=>!item.isOut);
+    const resolved=[],seen=new Set();
+    for(const token of namedParts){
+      const norm=queueNormalizeName(token);
+      const person=active.find(item=>item.key===norm||queueNormalizeName(item.name)===norm);
+      if(!person){showToast(`在${getShopName(namedShop)}当前队列中找不到“${token}”，请检查姓名或校区。`,'error');return true;}
+      if(seen.has(person.key)){showToast(`排序名单中“${person.name}”重复，请删除重复姓名。`,'error');return true;}
+      seen.add(person.key);resolved.push(person);
+    }
+    const orderedKeys=new Set(resolved.map(item=>item.key));
+    const remaining=active.filter(item=>!orderedKeys.has(item.key));
+    const previewOrder=resolved.concat(remaining);
+    const oldCheck=document.getElementById('checkResult');if(oldCheck){oldCheck.innerHTML='';oldCheck.classList.add('hidden');}
+    parseResults=[{id:uid(),action:'setQueue',matched:true,selected:true,raw:`set ${namedShop==='4'?'':namedShop+' '}${resolved.map(item=>item.name).join(' ')}`,shopCode:String(namedShop),targetKey:'',targetName:'指定顺序',targetPosition:null,setAction:'namedOrder',orderedKeys:previewOrder.map(item=>item.key),orderedNames:previewOrder.map(item=>item.name),extra:`按指定顺序排列：${resolved.map(item=>item.name).join(' → ')}。未列出的 ${remaining.length} 位老师保持原有相对顺序，接在名单之后。`}];
+    parsedDate='';renderParseResults();return true;
+  }
   if(namedParts.length===2){
     const [movingToken,anchorToken]=namedParts;
     const active=getTherapistQueueShop(namedShop).filter(item=>!item.isOut);
@@ -4408,6 +4532,24 @@ function applySetQueueCommand(r){
   // v333：在任何 Break/Out 状态变更前，冻结执行时的原始在队名单。
   // set name N 的数字锚点必须来自这份名单；Break中的目标老师此时不在名单内。
   const originalActiveBeforeSet=getTherapistQueueShop(shopCode).filter(item=>!item.isOut);
+  if(action==='namedOrder'){
+    const currentActive=getTherapistQueueShop(shopCode).filter(item=>!item.isOut);
+    const requested=Array.isArray(r.orderedKeys)?r.orderedKeys.map(String):[];
+    if(!requested.length)throw new Error('排序名单为空，请重新输入。');
+    const byKey=new Map(currentActive.map(item=>[item.key,item]));
+    const missing=requested.filter(itemKey=>!byKey.has(itemKey));
+    if(missing.length)throw new Error('队列成员已变化，请刷新队列后重新输入排序命令。');
+    const unique=new Set(requested);
+    if(unique.size!==requested.length)throw new Error('排序名单包含重复老师，请重新输入。');
+    const ordered=requested.map(itemKey=>byKey.get(itemKey));
+    const included=new Set(requested);
+    currentActive.forEach(item=>{if(!included.has(item.key))ordered.push(item);});
+    const before=currentActive.map(item=>item.key).join('|');
+    const after=ordered.map(item=>item.key).join('|');
+    if(before===after)return `队列已经是指定顺序，无需调整：${ordered.map(item=>item.name).join(' → ')}。`;
+    saveTherapistQueueVirtualOrder(shopCode,ordered);
+    return `已按指定顺序重新排列 ${shopCode} 号校区队列：${ordered.map(item=>item.name).join(' → ')}（虚拟秒级队列时间已更新）。`;
+  }
   if(action==='namedMove' && r.moveAfterNamed){
     const currentActive=getTherapistQueueShop(shopCode).filter(item=>!item.isOut);
     const fromIndex=currentActive.findIndex(item=>item.key===key);
@@ -6213,13 +6355,16 @@ function buildOrderEditText(o){
       }else if(markerPrefix){
         editableNote=markerPrefix;
       }
-      if(guestTail){
-        fifthField=`${guestTail}${editableNote?`(${editableNote})`:''}`;
-      }else if(editableNote){
-        fifthField=editableNote;
-      }else{
-        fifthField=orderMarkerField(o) || guestTail || '';
+      // v346：预约普通 Click 回填时，备注与客人尾号必须分列，
+      // 格式为：校区 老师book,序号,金额,时长,备注,尾号,时间,x。
+      // 不再把备注拼进尾号括号，例如：...,喷水，红色内衣和长袜,2140,2000,x。
+      if(!editableNote && !guestTail){
+        editableNote=orderMarkerField(o)||'';
       }
+      const bookNoteField=String(editableNote||'').replace(/[,，]/g,'，').replace(/[\/]/g,'／');
+      const bookTailField=guestTail||'';
+      const amountText=o?.amountUnknown?'':Number(o?.amount||0).toFixed(0);
+      return `${o.shopCode} ${salesName},${o.seqNo||''},${amountText},${o.duration||''},${bookNoteField},${bookTailField},${o.time},x`;
     }else{
       // 普通订单将房间/标记、备注、尾号分开放回字段，避免标记优先级覆盖尾号或备注。
       const amountText=o?.amountUnknown?'':Number(o?.amount||0).toFixed(0);
