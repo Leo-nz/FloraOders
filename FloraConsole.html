@@ -948,7 +948,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           <div class="parse-help-section">
             <div class="parse-help-title">12. 录入区快捷操作与键盘快捷键</div>
             <div>录入框下方快捷命令依次包括：工作计数、完整订单、确认订单、过期清理、蜂蜜统计、今天预约、近期预约。工作计数统计今天09:30至当前时间的订单；查询结果显示在录入区下方，列表更新或翻页时保持当前浏览位置，不会主动跳回输入框；完整订单只把 <code>7 names,1,250,60,备注,5678v,1330</code> 填入 textarea，供修改后解析；确认订单只显示真实待确认清单，勾选后按 Ctrl+Enter 执行；过期清理显示预约清单；今天预约查询当天全部预约，近期预约查询当前时刻之后尚未开始的预约。</div>
-            <div><code>Ctrl+T</code> 或点击解析订单：复制非空输入到剪贴板、解析并清空输入框；<code>Ctrl+Enter</code> 只执行已解析、已勾选的项目，不操作输入框或剪贴板；<code>Ctrl+C</code> 清空输入框。</div>
+            <div><code>Ctrl+T</code> 或点击解析订单：复制非空输入到剪贴板、解析并清空输入框；<code>Ctrl+Enter</code> 或鼠标点击解析结果下方的确认/执行按钮：执行已解析、已勾选的项目后清空输入框，不操作剪贴板；<code>Ctrl+C</code> 清空输入框。</div>
             <div><code>Ctrl+A</code> 录入；<code>Ctrl+W</code> 趋势；<code>Ctrl+L</code> 明细；<code>Ctrl+X</code> 教室；<code>Ctrl+D</code> 今日概览；<code>Ctrl+Q</code> 老师统计；<code>Ctrl+E</code> Excel折线图；<code>Ctrl+H</code> 或 <code>Ctrl+Alt+H</code> 打开本说明书。</div>
             <div><code>Ctrl+1</code> 折叠/展开今天要处理；<code>Ctrl+2</code> 折叠/展开预约队列；<code>Ctrl+3</code> 折叠/展开41号校区老师队列。</div>
             <div><code>Ctrl+,</code> 前一天；<code>Ctrl+.</code> 后一天；<code>Ctrl+M</code> 回到今天；<code>Ctrl+[</code>/<code>Ctrl+]</code> 调整解析日期。</div>
@@ -6123,10 +6123,10 @@ document.addEventListener('keydown', function(e){
     clearParseWorkspace();
   }
 
-  // v304：Ctrl+Enter 只执行已解析且勾选的项目，不操作 textarea 或剪贴板。
-  if(e.ctrlKey && e.key === 'Enter'){
+  // v349：Ctrl+Enter 与鼠标点击解析结果确认按钮共用执行及清空逻辑；不操作剪贴板。
+  if(e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key === 'Enter'){
     e.preventDefault();
-    batchAddParse();
+    executeParseAndClearInput();
   }
 
   // ⭐ Ctrl + S：保存 JSON（保存数据）
@@ -7018,7 +7018,7 @@ function renderParseResults(){
   const validCount=parseResults.filter(r=>r.matched&&r.selected).length;
   const confirmLabel=hasConfirmOrders?'确认所选 '+validCount+' 条订单 [Ctrl+Enter]':(hasSetQueue?'执行队列调整 [Ctrl+Enter]':hasClearBook?'确认清除 '+clearBookCount+' 条预约 [Ctrl+Enter]':(hasCheck?'确认查看 '+validCount+' 条订单 [⏎]':'确认添加 '+validCount+' 条订单 [⏎]'));
   html+=`<div style="margin-top:8px;text-align:right">
-    <button class="btn btn-primary" onclick="batchAddParse()" ${validCount===0?'disabled style="opacity:.5;cursor:not-allowed"':''}>
+    <button class="btn btn-primary" onclick="executeParseAndClearInput()" ${validCount===0?'disabled style="opacity:.5;cursor:not-allowed"':''}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>${confirmLabel}
     </button>
   </div>`;
@@ -7035,6 +7035,13 @@ function selectAllParse(val){
   parseResults.forEach(r=>{if(r.matched)r.selected=val;});
   if(parseResults.some(r=>r.action==='check')) renderCheckResults();
   else renderParseResults();
+}
+
+// v349：鼠标点击确认按钮与 Ctrl+Enter 完全一致：执行后清空输入框，不操作剪贴板。
+function executeParseAndClearInput(){
+  batchAddParse();
+  const parseInput=document.getElementById('parseTextarea');
+  if(parseInput) parseInput.value='';
 }
 
 function batchAddParse(){
