@@ -931,7 +931,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
           </div>
           <div class="parse-help-section">
             <div class="parse-help-title">10. 删除订单</div>
-            <div><code>4 daisybook,3,x</code> → 按当前日期、校区、老师和序号快速删除；末尾 x 时，中间金额、时长、房间、标记、备注、尾号和时间可省略。</div>
+            <div><code>4 daisybook,3,x</code> → 按当前日期、校区、老师和序号快速删除；末尾 x 时，中间字段可省略。</div>
+            <div><code>4 daisybook,7,250,60,y专属,8196,1800,x</code> → 按完整预约字段删除；字段顺序为金额、时长、备注、尾号、时间、x。备注如 <code>y专属</code> 会作为备注保留，不会误识别为修改预约。</div>
             <div><code>delete 9-1</code> → 删除指定日期全部订单；<code>delete 9-1 10-1</code> → 删除日期范围内订单，包含首尾日期。</div>
             <div>删除命令解析后先显示待执行项目。核对列表及勾选状态后按 Ctrl+Enter 执行；没有选中的项目不会删除。</div>
           </div>
@@ -4950,6 +4951,28 @@ function parseMessages(){
   // Helper: extract all orders from a text string, assign to current shop
   function extractOrders(text){
     const resultStartIndex=parseResults.length;
+
+    // v347：最高优先级识别新预约回填格式的删除指令：老师book,序号,金额,时长,备注,尾号,时间,x。
+    // 备注可以以 y/b/c/v/j/h 开头（例如 y专属），必须按独立备注字段处理，不能误判为旧式标记。
+    // 先于所有普通预约/更新解析执行，避免带 x 的删除行被识别成修改预约。
+    const fixedBookDeleteV347=/(^|[\s;])([a-zA-Z\u4e00-\u9fa5][\w\u4e00-\u9fa5（）@〔〕+\-\[\]]*)[,/]([0-9]+)[,/]([^,/]*)[,/]([^,/]*)[,/]([^,/]*)[,/](\d{3,4})[,/](\d{3,4})[,/]x(?=\s|$|[;])/gi;
+    text=text.replace(fixedBookDeleteV347,(whole,prefix,sales,seqNo,amountRaw,duration,note,guestTail,time)=>{
+      const amountText=String(amountRaw||'').trim();
+      const durationText=String(duration||'').trim();
+      const noteText=String(note||'').trim();
+      const tailText=String(guestTail||'').trim();
+      const timeText=String(time||'').trim();
+      const amount=amountText===''?0:(parseFloat(amountText)||0);
+      parseResults.push({
+        id:uid(),raw:`${sales},${seqNo},${amountText},${durationText},${noteText},${tailText},${timeText},x`,
+        shopCode:currentShopCode,shopName:currentShopName,sales,seqNo:parseInt(seqNo,10)||1,
+        amount,amountUnknown:amountText==='',duration:durationText,time:timeText,
+        note:noteText,guestTail:normalizeGuestTail(tailText),room:'',
+        extra:[noteText?`备注：${noteText}`:'',tailText?`客人尾号${tailText}`:''].filter(Boolean).join(' · '),
+        action:'delete',matched:true,selected:true
+      });
+      return prefix;
+    });
 
     // v272：统一预约 Shift+Click 描述格式；保留 v271 的自动 book 与普通 Click 回填。
     // v273：今天/近期预约查询列表统一样式、日期颜色与时间倒序。
