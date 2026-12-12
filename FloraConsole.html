@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v355.html | 业务时区与操作员时区分离；微信时间自动转换为业务时区 -->
+<!-- VERSION: FloraConsole_v356.html | 双时区时钟移至页面底部并跟随轨道统一10秒刷新 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v355">
+<meta name="flora-console-version" content="v356">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -731,7 +731,6 @@ input,select,textarea{font-family:inherit;font-size:16px}
     </div>
     <div class="header-actions">
       <span class="header-order-count" id="headerOrderCount">总订单：<strong>0</strong></span>
-      <span id="timezoneClock" class="header-order-count" style="display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.35" title="业务时间用于所有订单、查询和轨道；操作员时间仅供参考">业务时间 --:-- · 操作员时间 --:--</span>
       <button class="btn btn-outline" onclick="openBusinessTimezoneSettings()" title="设置业务时区">业务时区</button>
       <button class="btn btn-outline" onclick="openShopMap()" title="校区编号映射表">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -837,7 +836,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <div class="card">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>使用说明书</div>
-      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v355</span>
+      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v356</span>
     </div>
     <div class="card-body">
       <div class="parse-help help-tab">
@@ -869,6 +868,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div>系统将业务时区与操作员系统时区分开。默认业务时区为 <code>Pacific/Auckland</code>（新西兰），可点击顶部「业务时区」修改为任意有效 IANA 时区名称，例如 <code>Australia/Sydney</code> 或 <code>Asia/Shanghai</code>。夏令时自动处理。</div>
             <div>所有业务日期与时间统一使用业务时区：订单输入/解析、预约、查询命令、统计、老师队列、Break、Today Overview、时间轴及轨道红色当前时间线。切换业务时区后，系统当前时刻、带时间戳的操作记录及时间轴位置按新时区重新计算；已录入订单的日期/时刻字段保留原始数值，不会批量改写。</div>
             <div>操作员时间自动跟随当前设备系统时区，仅作为参考显示，不参与订单、查询、统计或轨道计算。</div>
+            <div>页面底部的业务时间/操作员时间仅作辅助参考，不显示秒数，并跟随轨道现有统一10秒刷新节奏；不另设时钟计时器。轨道红色当前时间线仍按业务时间运行。</div>
           </div>
           <div class="parse-help-section">
             <div class="parse-help-title">4. 微信群记录导入</div>
@@ -1333,6 +1333,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
 <script>
 // ============================================================
+// v356：双时区时钟仅在页面底部显示，并与轨道统一刷新调度器共用10秒节奏；不再使用独立秒级计时器。
 // v355：统一业务时区。应用业务代码中的 Date 使用业务时区日历字段；底层时间戳仍为真实 UTC instant。
 // 操作员时区只用于识别微信复制文本中的原始本地时间及辅助显示。
 // ============================================================
@@ -1403,13 +1404,15 @@ class BusinessDate extends NativeDate{
 }
 // 让当前主应用脚本中原有的日期/时间逻辑自然使用业务时区；时间戳本身仍保持真实瞬间。
 const Date = BusinessDate;
-function formatTimezoneClock(date,zone){return new Intl.DateTimeFormat('zh-NZ',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date);}
+function formatTimezoneClock(date,zone){return new Intl.DateTimeFormat('zh-NZ',{timeZone:zone,hour:'2-digit',minute:'2-digit',hour12:false}).format(date);}
 function updateTimezoneClock(){
   try{operatorTimeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'系统时区';}catch(e){}
   const el=document.getElementById('timezoneClock');if(!el)return;
   const now=new NativeDate();
   el.innerHTML=`<span>业务时间 ${formatTimezoneClock(now,businessTimeZone)} · ${escapeHtml(businessTimeZone)}</span><span>操作员时间 ${formatTimezoneClock(now,operatorTimeZone)} · ${escapeHtml(operatorTimeZone)}</span>`;
 }
+// 页面底部时钟在文档解析完成后初始化一次；之后仅跟随轨道统一刷新。
+document.addEventListener('DOMContentLoaded',updateTimezoneClock,{once:true});
 function openBusinessTimezoneSettings(){
   const input=document.getElementById('businessTimezoneInput');if(input)input.value=businessTimeZone;
   const hint=document.getElementById('operatorTimezoneHint');if(hint)hint.textContent=`当前操作员系统时区：${operatorTimeZone}（自动识别，不需要设置）`;
@@ -1428,7 +1431,6 @@ function saveBusinessTimezoneSettings(){
   if(typeof renderTherapistTurnQueue==='function')renderTherapistTurnQueue();
   showToast(`业务时区已设置为 ${value}；所有业务时间已按新时区重新显示。`,'success');
 }
-setInterval(updateTimezoneClock,1000);
 
 let statsDate = null;
 const STORAGE_KEY='wb_wxorder_orders';
@@ -1994,9 +1996,9 @@ function completeManualQueueMoveForOrder(order,isNewActualOrder=false){
   if(!isQueueActualOrder(order))return false;
   const shopCode=String(order.shopCode||'');
   const key=queueNormalizeName(order.sales);
-  let changed=false;
-  const outList=getTherapistQueueOutList(shopCode,false);
-  const outIndex=outList.findIndex(item=>item&&item.key===key);  if(outIndex>=0){
+  let changed=false;  const outList=getTherapistQueueOutList(shopCode,false);
+  const outIndex=outList.findIndex(item=>item&&item.key===key);
+  if(outIndex>=0){
     const outRecord=outList[outIndex];
     const orderAt=queueOrderDateTime(order)?.getTime();
     const isBreak=outRecord.mode==='break';
@@ -2993,8 +2995,8 @@ function findUnusedSeqNo(shopCode, sales, targetDate){
   }));
   let n=1;
   while(used.has(n)) n++;
-  return n;
-}
+  return n;}
+
 // ============================================================
 // check 时段统计：统计指定日期、指定时间范围内的非 book 订单
 // ============================================================
@@ -3992,9 +3994,9 @@ function handleCheckCommand(text){
     parseResults=[];const p=document.getElementById('parseResult');if(p)p.innerHTML='';return true;
   }
 
-  // v284：check room N 查询当天指定教室的使用记录，按时间逆序排列。
-  const roomQuery=keyword.match(/^room\s+(\d+)$/i);
-  if(roomQuery){    const requestedRoom=String(Number(roomQuery[1]));
+  // v284：check room N 查询当天指定教室的使用记录，按时间逆序排列。  const roomQuery=keyword.match(/^room\s+(\d+)$/i);
+  if(roomQuery){
+    const requestedRoom=String(Number(roomQuery[1]));
     const roomDate=todayStr();
     const roomOrders=orders.filter(o=>{
       const storedRoom=String(o.room??'').trim().replace(/j$/i,'');
@@ -4991,8 +4993,8 @@ function parseMessages(){
         seqNo: "F" + Date.now().toString().slice(-6)
       });
 
-      continue;  // ⭐ 跳过订单解析
-    }
+      continue;  // ⭐ 跳过订单解析    }
+
     for(const pat of datePatterns){
       const dm=line.match(pat);
       if(dm){
@@ -5990,9 +5992,9 @@ function parseMessages(){
             confirmedPairApplied=true;
           }
         }
-
         // 金额为空/小于50时，若该字段本身符合服务时长梯度，则把它前移为时长。
-        if(confirmedPairApplied){          // 已按确定订单的金额/时长组合完成判定，保留结果。
+        if(confirmedPairApplied){
+          // 已按确定订单的金额/时长组合完成判定，保留结果。
         }else if((rawAmount==='' || !amountLooksValid) && validDuration(rawAmount)){
           duration=rawAmount;
           amount=0; amountUnknown=true;
@@ -6989,9 +6991,9 @@ function renderCheckResults(){
     const roomText=r.room ? roomBracket(r.room) : '';
     const tailText=tail ? `尾号 ${escapeHtml(tail)}` : '';
     const markerText=(r.phoneOrder||r.selfBooked||r.bankTransfer||r.cardPayment||r.vip||r.honey)?`${r.phoneOrder?'☎ ':''}${r.selfBooked?'📞 ':''}${r.bankTransfer?'🏦 ':''}${r.cardPayment?'💳 ':''}${r.vip?'♛ ':''}${getHoneyCount(r)>0?'🍯'+getHoneyCount(r):''}`:'';
-    const noteText=cleanCheckNote?(queryMode==='todayBooks'||queryMode==='nextBooks'?'备注：':'')+cleanCheckNote:'';
-    const shopColor=getShopColor(r.shopCode);
-    html+=`<div class="check-card check-card-compact" style="border-left:3px solid ${shopColor}">      <div class="check-select-marker ${r.selected?'selected':''}" style="color:${shopColor}" onclick="toggleParse(${idx})" title="点击选择/取消选择">〔</div>
+    const noteText=cleanCheckNote?(queryMode==='todayBooks'||queryMode==='nextBooks'?'备注：':'')+cleanCheckNote:'';    const shopColor=getShopColor(r.shopCode);
+    html+=`<div class="check-card check-card-compact" style="border-left:3px solid ${shopColor}">
+      <div class="check-select-marker ${r.selected?'selected':''}" style="color:${shopColor}" onclick="toggleParse(${idx})" title="点击选择/取消选择">〔</div>
       <div class="check-card-main check-card-main-compact check-aligned-row" onclick="insertCheckOrder(${idx},event)" title="左键插入订单；Shift+左键替换输入框并复制预约描述" style="cursor:pointer">
         <span class="check-line-field check-line-shop">${escapeHtml(r.shopCode)}→${escapeHtml(r.shopName)}</span>
         <span class="check-line-field check-line-sales">${escapeHtml(r.sales)}</span>
@@ -7988,9 +7990,9 @@ function bindListDateChangeEvents(){
   const to=document.getElementById('filterDateTo');
   if(from && from.dataset.rangeRefreshBound!=='1'){
     from.addEventListener('input',()=>handleListDateChange('from',from));
-    from.addEventListener('change',()=>handleListDateChange('from',from));
-    from.dataset.rangeRefreshBound='1';
-  }  if(to && to.dataset.rangeRefreshBound!=='1'){
+    from.addEventListener('change',()=>handleListDateChange('from',from));    from.dataset.rangeRefreshBound='1';
+  }
+  if(to && to.dataset.rangeRefreshBound!=='1'){
     to.addEventListener('input',()=>handleListDateChange('to',to));
     to.addEventListener('change',()=>handleListDateChange('to',to));
     to.dataset.rangeRefreshBound='1';
@@ -8987,9 +8989,9 @@ function renderTimelineShop(shopCode,wrapId,nowLineId,nowTextId){
 function renderTimelineFuture(){
   // v232：整个“预约队列（按老师）”折叠时暂停后台轨道重绘，避免隐藏区域持续改动DOM。
   const panelContent=document.getElementById('timelineFutureContent');
-  if(panelContent?.classList.contains('turn-queue-collapsed'))return;
-  const wrap=document.getElementById('timelineFuture');
+  if(panelContent?.classList.contains('turn-queue-collapsed'))return;  const wrap=document.getElementById('timelineFuture');
   if(!wrap) return;
+
   // v227：保留固定的当前时间、坐标轴和红线节点，只重绘轨道内容，减少页面布局扰动。
   let roomsWrap=document.getElementById('timelineFutureRooms');
   if(!roomsWrap){
@@ -9390,6 +9392,7 @@ function refreshFloraLiveViews(){
     renderChart();
     renderHourChart();
     renderSourceBreakdown();
+    updateTimezoneClock(); // 双时区时钟与轨道共用现有10秒刷新节奏，不另设计时器。
     return true;
   }catch(err){
     console.error('Flora实时视图刷新失败：',err);
@@ -9436,5 +9439,9 @@ const excelChartFrame=document.getElementById('excelChartFrame');
 if(excelChartFrame){excelChartFrame.addEventListener('load',sendOrdersToExcelChart);excelChartFrame.srcdoc=integratedExcelChartHTML;}
 
 </script>
+
+<div id="timezoneClock" class="container" style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px 14px;padding-top:8px;padding-bottom:12px;margin-top:0;color:var(--gray-400);font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums" title="辅助参考时间；业务计算及轨道红线均以业务时区为准">
+  <span>业务时间 --:-- · Pacific/Auckland</span><span>操作员时间 --:-- · 系统时区</span>
+</div>
 </body>
 </html>
