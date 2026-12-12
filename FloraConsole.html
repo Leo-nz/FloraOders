@@ -867,7 +867,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           <div class="parse-help-section">
             <div class="parse-help-title">3. 业务时区与操作员时区</div>
             <div>系统将业务时区与操作员系统时区分开。默认业务时区为 <code>Pacific/Auckland</code>（新西兰），可点击顶部「业务时区」修改为任意有效 IANA 时区名称，例如 <code>Australia/Sydney</code> 或 <code>Asia/Shanghai</code>。夏令时自动处理。</div>
-            <div>所有业务日期与时间统一使用业务时区：订单输入/解析、预约、查询命令、统计、老师队列、Break、Today Overview、时间轴及轨道红色当前时间线。切换业务时区后，业务记录按新时区重新显示与计算。</div>
+            <div>所有业务日期与时间统一使用业务时区：订单输入/解析、预约、查询命令、统计、老师队列、Break、Today Overview、时间轴及轨道红色当前时间线。切换业务时区后，系统当前时刻、带时间戳的操作记录及时间轴位置按新时区重新计算；已录入订单的日期/时刻字段保留原始数值，不会批量改写。</div>
             <div>操作员时间自动跟随当前设备系统时区，仅作为参考显示，不参与订单、查询、统计或轨道计算。</div>
           </div>
           <div class="parse-help-section">
