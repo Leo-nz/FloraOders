@@ -880,7 +880,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
         <div class="help-page hidden" data-help-page="1">
           <div class="parse-help-section">
-            <div class="parse-help-title">4. 确认订单：先预览，再执行</div>
+            <div class="parse-help-title">5. 确认订单：先预览，再执行</div>
             <div><code>confirm all</code> → 列出所有校区、所有日期的真实待确认订单。</div>
             <div><code>confirm 4</code> → 列出校区编号4（41号校区）所有日期的真实待确认订单。</div>
             <div><code>confirm 11-4 4</code> → 列出当年11月4日、校区编号4的真实待确认订单。日期格式为月-日。</div>
@@ -888,13 +888,13 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div><strong>只有按 Ctrl+Enter 才会把勾选的真实待确认订单改为已确认。</strong>未勾选订单不变；book 预约、已取消订单和已经确认的订单均不受影响。快捷按钮「确认订单」等同于输入 <code>confirm all</code>，只生成清单，不会直接确认。</div>
           </div>
           <div class="parse-help-section">
-            <div class="parse-help-title">5. 41号校区老师队列</div>
+            <div class="parse-help-title">6. 41号校区老师队列</div>
             <div>校区编号4映射显示为「41号校区」，内部编号仍是4。名单读取最近72小时真实订单；校区归属参考最近168小时真实订单。book预约和已取消订单不进入队列。正常轮转按最近符合条件的实际接单时间排列；41号校区金额达到80（低于80不改变队列）、7F校区金额必须大于100才参与轮转；其它校区沿用原有金额门槛，白班09:00前订单不改变当天轮转。</div>
             <div>色块状态：绿色表示正在服务，蓝色表示有未来预约，灰色表示空闲/没有近期轮转订单；「Break」区域中的人员不参加正常队列；临时 Out 人员仍留在原队列位置。点击正常队列色块会填入 <code>set 姓名 out</code> 临时 Out；点击 Break 色块会填入 <code>set 姓名 in</code> 召回。临时 Out 保持原队列位置并显示60分钟倒计时。</div>
             <div>点击色块只填入命令，不执行。按 Ctrl+T 查看调整预览，确认目标和位置无误后按 Ctrl+Enter 执行。</div>
           </div>
           <div class="parse-help-section">
-            <div class="parse-help-title">6. set 队列命令</div>
+            <div class="parse-help-title">7. set 队列命令</div>
             <div><code>set 1 2</code> → 将当前第1位移动到当前第2位后面；原第2位升为第1位。<code>set 7 1</code> → 将当前第7位移动到当前第1位后面。<code>set 7 0</code> → 将当前第7位直接移动到队列第1位（0代表队首）。</div>
             <div><code>set name1 name2</code> → 将当前队列中的 name1 移到 name2 后面；也支持数字来源，例如 <code>set 7 ni</code> 将当前第7位移到 ni 后面。中间老师依次前移；两人必须在同一校区的当前正常队列中。</div>
             <div><strong>整队自定义排序：</strong><code>set name1 name2 name3 name4 ...</code> → 将指定校区正常队列按输入姓名顺序排列；未列出的老师自动接在后面，并保持彼此原来的相对顺序。默认校区为4；指定校区写作 <code>set 7 name1 name2 name3</code> 或 <code>set 4 name1 name2 name3</code>。姓名必须是该校区当前正常队列中的老师，不能重复；Break/Out人员不参与整队排序。示例：<code>set adela kitty ni qian daisy</code>。</div>
@@ -910,7 +910,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
         <div class="help-page hidden" data-help-page="2">
           <div class="parse-help-section">
-            <div class="parse-help-title">7. check 查询命令</div>
+            <div class="parse-help-title">8. check 查询命令</div>
             <div><code>check book</code> 查询预约；<code>check truda</code> 查询指定老师；<code>check 7</code> 查询校区编号7；<code>check 11-4</code> 查询指定日期。</div>
             <div><code>check 11-4 truda</code> 按日期和老师筛选；<code>check 10-5 10-20 qian</code> 查询日期范围；日期可用月-日格式。</div>
             <div><code>check 3292</code> 按四位客人尾号精确查找所有日期的 book 预约；例如 <code>check 7788</code> 查询尾号 7788。四位数字只有在构成合法 HHMM 时间时才作为时段查询。</div>
@@ -920,7 +920,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div>check 只读取订单，不新增、修改或删除。查询结果显示订单状态、金额、时间、时长、房间、尾号和备注；点击订单内容可将其回填到录入框。</div>
           </div>
           <div class="parse-help-section">
-            <div class="parse-help-title">8. chart 统计图命令</div>
+            <div class="parse-help-title">9. chart 统计图命令</div>
             <div><strong>老师最近N天折线图：</strong><code>chart 7 truda</code>；多位老师用逗号分隔，例如 <code>chart 7 truda,ella o</code>。天数范围1～365，末尾 <code>o</code> 按订单数，<code>m</code> 按金额。</div>
             <div><strong>Break请假记录：</strong><code>set 老师 break</code> 手动进入Break；<code>set 老师 out</code> 一小时后自动进入Break；<code>set 老师 in</code> 或 <code>set 老师 4</code> 移回队列时都会记录返回时间。<code>check break</code> / <code>check break kitty</code> 查询休息记录；可加开始和结束日期。<code>chart break</code> 按老师Break累计时长从多到少显示柱状排名；<code>chart break 7</code> 只统计7号校区。<code>chart break kitty</code> 显示该老师最近30天的每日Break时段；每天最多一行，同一天多次Break显示在同一行的不同时间位置，没有Break的日期不显示；跨天Break按自然日切分，前一天结束于24:00、后一天从00:00开始，未返回记录持续显示到当前时间。可指定日期范围，例如 <code>chart break kitty 11-01 12-11</code>。图表上方显示有Break的天数、Break总段数和累计休息小时数；悬停橙色区间可查看每段时间。Break期间如有真实订单，将按订单发生时间自动结束Break；后期补录或修改订单也会修正Break结束时间。Break历史随订单数据一并写入每日JSON备份；已结束记录保留60天，未结束的Break持续保留。</div>
             <div><strong>休息日统计：</strong><code>check holiday truda</code> 列出老师最近30个完整自然日的休息日期；<code>check holiday 4</code> 只统计4号校区全部老师并按休息天数从多到少排名；老师查询可指定开始和结束日期。<code>chart truda</code> 或 <code>chart holiday truda</code> 显示最近30天每日订单数折线图，并统计天数、零订单天数；也可用 chart holiday 指定日期范围。<code>chart holiday</code> 按老师Holiday天数从多到少显示柱状排名；<code>chart holiday 4</code> 只统计4号校区。</div>
@@ -933,20 +933,20 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
         <div class="help-page hidden" data-help-page="3">
           <div class="parse-help-section">
-            <div class="parse-help-title">9. 预约清理：clear book</div>
+            <div class="parse-help-title">10. 预约清理：clear book</div>
             <div><code>clear book</code> → 预览已结束的 book 预约；预约结束时间按开始时间加时长计算，未填写时长按60分钟。</div>
             <div><code>clear book 11-1</code> → 预览11月1日当天全部 book 预约，不论预约时间是否已过。</div>
             <div>预览列表默认全选，可逐笔取消勾选。按 Ctrl+Enter 才会删除仍勾选的预约；普通订单不受影响。仅 Ctrl+T 解析不会删除数据。</div>
           </div>
           <div class="parse-help-section">
-            <div class="parse-help-title">10. 删除订单</div>
+            <div class="parse-help-title">11. 删除订单</div>
             <div><code>4 daisybook,3,x</code> → 按当前日期、校区、老师和序号快速删除；末尾 x 时，中间字段可省略。</div>
             <div><code>4 daisybook,7,250,60,y专属,8196,1800,x</code> → 按完整预约字段删除；字段顺序为金额、时长、备注、尾号、时间、x。备注如 <code>y专属</code> 会作为备注保留，不会误识别为修改预约。</div>
             <div><code>delete 9-1</code> → 删除指定日期全部订单；<code>delete 9-1 10-1</code> → 删除日期范围内订单，包含首尾日期。</div>
             <div>删除命令解析后先显示待执行项目。核对列表及勾选状态后按 Ctrl+Enter 执行；没有选中的项目不会删除。</div>
           </div>
           <div class="parse-help-section">
-            <div class="parse-help-title">11. 日期与订单修改</div>
+            <div class="parse-help-title">12. 日期与订单修改</div>
             <div>单独输入日期（例如 <code>8-7</code>、<code>8月7日</code>、<code>2026-08-07</code>）可指定后续订单日期。解析结果中的统一日期可在日期控件中调整。</div>
             <div>输入已有序号的订单可更新同日期、同校区、同老师和序号的记录；找不到明确指定的原订单时不会擅自新增。再次录入已取消订单时可重新激活。</div>
             <div>外场转帐快捷格式：<code>name,2/外,1300</code> 自动补全为金额350、时长60、转帐备注和13:00时间。</div>
@@ -955,7 +955,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
         <div class="help-page hidden" data-help-page="4">
           <div class="parse-help-section">
-            <div class="parse-help-title">12. 录入区快捷操作与键盘快捷键</div>
+            <div class="parse-help-title">13. 录入区快捷操作与键盘快捷键</div>
             <div>录入框下方快捷命令依次包括：工作计数、完整订单、确认订单、过期清理、蜂蜜统计、今天预约、近期预约。工作计数统计今天09:30至当前时间的订单；查询结果显示在录入区下方，列表更新或翻页时保持当前浏览位置，不会主动跳回输入框；完整订单只把 <code>7 names,1,250,60,备注,5678v,1330</code> 填入 textarea，供修改后解析；确认订单只显示真实待确认清单，勾选后按 Ctrl+Enter 执行；过期清理显示预约清单；今天预约查询当天全部预约，近期预约查询当前时刻之后尚未开始的预约。</div>
             <div><code>Ctrl+T</code> 或点击解析订单：复制非空输入到剪贴板、解析并清空输入框；<code>Ctrl+Enter</code> 或鼠标点击解析结果下方的确认/执行按钮：执行已解析、已勾选的项目后清空输入框，不操作剪贴板；<code>Ctrl+C</code> 清空输入框。</div>
             <div><code>Ctrl+A</code> 录入；<code>Ctrl+W</code> 趋势；<code>Ctrl+L</code> 明细；<code>Ctrl+X</code> 教室；<code>Ctrl+D</code> 今日概览：第二张时段统计表在没有指定 check 时段时默认显示 <code>check 0930 2130</code>；此前已执行 <code>check HHMM HHMM</code> 或 <code>check HHMM-HHMM</code> 时则显示指定时段；<code>Ctrl+Q</code> 老师统计；<code>Ctrl+E</code> Excel折线图；<code>Ctrl+H</code> 或 <code>Ctrl+Alt+H</code> 打开本说明书。</div>
@@ -963,7 +963,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div><code>Ctrl+,</code> 前一天；<code>Ctrl+.</code> 后一天；<code>Ctrl+M</code> 回到今天；<code>Ctrl+[</code>/<code>Ctrl+]</code> 调整解析日期。</div>
           </div>
           <div class="parse-help-section">
-            <div class="parse-help-title">13. 数据备份、Excel图表与界面</div>
+            <div class="parse-help-title">14. 数据备份、Excel图表与界面</div>
             <div><code>Ctrl+S</code> 导出 JSON；<code>Ctrl+U</code> 导入 JSON，可选择覆盖或追加。追加时，相同日期、校区、老师和序号的订单由导入记录更新，其它记录保留。</div>
             <div>Excel折线图支持按 Store、Machine、Name、Remark、AppVersion 分类；Machine 分组可用 Ctrl+, / Ctrl+. 切换。可选择叠加 Flora 当前真实订单数。Excel 数据在切换控制台选项卡时保留；手动清除或刷新页面后需重新载入。</div>
             <div>首页「今天要处理」可折叠；预约队列及41号校区老师队列可独立折叠。教室时间轴中，4号校区（41号校区）固定优先显示，其它校区按实际占用房间数排序。</div>
@@ -1338,7 +1338,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 // ============================================================
 const NativeDate = globalThis.Date;
 const BUSINESS_TZ_KEY = 'flora.businessTimezone.v1';
-let businessTimeZone = (()=>{try{return localStorage.getItem(BUSINESS_TZ_KEY)||'Pacific/Auckland';}catch(e){return 'Pacific/Auckland';}})();
+let businessTimeZone = (()=>{try{const saved=localStorage.getItem(BUSINESS_TZ_KEY)||'Pacific/Auckland';new Intl.DateTimeFormat('en',{timeZone:saved});return saved;}catch(e){return 'Pacific/Auckland';}})();
 let operatorTimeZone = (()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'系统时区';}catch(e){return '系统时区';}})();
 function timezoneParts(epoch, zone=businessTimeZone){
   const parts= new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new NativeDate(epoch));
