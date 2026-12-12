@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v339.html | 修复Break状态被72小时名单清理提前删除 -->
+<!-- VERSION: FloraConsole_v354.html | Ctrl+D默认显示check 0930 2130时段统计 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v339">
+<meta name="flora-console-version" content="v354">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -835,7 +835,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <div class="card">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>使用说明书</div>
-      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v353</span>
+      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v354</span>
     </div>
     <div class="card-body">
       <div class="parse-help help-tab">
@@ -950,7 +950,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div class="parse-help-title">12. 录入区快捷操作与键盘快捷键</div>
             <div>录入框下方快捷命令依次包括：工作计数、完整订单、确认订单、过期清理、蜂蜜统计、今天预约、近期预约。工作计数统计今天09:30至当前时间的订单；查询结果显示在录入区下方，列表更新或翻页时保持当前浏览位置，不会主动跳回输入框；完整订单只把 <code>7 names,1,250,60,备注,5678v,1330</code> 填入 textarea，供修改后解析；确认订单只显示真实待确认清单，勾选后按 Ctrl+Enter 执行；过期清理显示预约清单；今天预约查询当天全部预约，近期预约查询当前时刻之后尚未开始的预约。</div>
             <div><code>Ctrl+T</code> 或点击解析订单：复制非空输入到剪贴板、解析并清空输入框；<code>Ctrl+Enter</code> 或鼠标点击解析结果下方的确认/执行按钮：执行已解析、已勾选的项目后清空输入框，不操作剪贴板；<code>Ctrl+C</code> 清空输入框。</div>
-            <div><code>Ctrl+A</code> 录入；<code>Ctrl+W</code> 趋势；<code>Ctrl+L</code> 明细；<code>Ctrl+X</code> 教室；<code>Ctrl+D</code> 今日概览；<code>Ctrl+Q</code> 老师统计；<code>Ctrl+E</code> Excel折线图；<code>Ctrl+H</code> 或 <code>Ctrl+Alt+H</code> 打开本说明书。</div>
+            <div><code>Ctrl+A</code> 录入；<code>Ctrl+W</code> 趋势；<code>Ctrl+L</code> 明细；<code>Ctrl+X</code> 教室；<code>Ctrl+D</code> 今日概览：第二张时段统计表在没有指定 check 时段时默认显示 <code>check 0930 2130</code>；此前已执行 <code>check HHMM HHMM</code> 或 <code>check HHMM-HHMM</code> 时则显示指定时段；<code>Ctrl+Q</code> 老师统计；<code>Ctrl+E</code> Excel折线图；<code>Ctrl+H</code> 或 <code>Ctrl+Alt+H</code> 打开本说明书。</div>
             <div><code>Ctrl+1</code> 折叠/展开今天要处理；<code>Ctrl+2</code> 折叠/展开预约队列；<code>Ctrl+3</code> 折叠/展开41号校区老师队列。</div>
             <div><code>Ctrl+,</code> 前一天；<code>Ctrl+.</code> 后一天；<code>Ctrl+M</code> 回到今天；<code>Ctrl+[</code>/<code>Ctrl+]</code> 调整解析日期。</div>
           </div>
@@ -6286,6 +6286,12 @@ document.addEventListener('keydown', function(e){
   // ⭐ Ctrl + D：显示今日概览（原 Ctrl+E）
   if(e.ctrlKey && e.key.toLowerCase() === 'd'){
     e.preventDefault();
+    // v354：若尚无用户指定的 check 时段，今日概览第二张统计表默认显示 check 0930 2130。
+    // 已有指定时段时保留原时段，不覆盖用户的 check 查询设置。
+    if(!checkPeriodRange){
+      const date=statsDate||todayStr();
+      checkPeriodRange={date,start:'0930',end:'2130',startMinutes:570,endMinutes:1290,crossesMidnight:false};
+    }
     switchTab('future');
   }
 
