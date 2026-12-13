@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v358.html | 首屏性能优化：延后Excel分析iframe与隐藏图表初始化 -->
+<!-- VERSION: FloraConsole_v359.html | 保留每10秒轨道实时重绘；优化非实时统计图刷新 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v358">
+<meta name="flora-console-version" content="v359">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -836,7 +836,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <div class="card">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>使用说明书</div>
-      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v358</span>
+      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v359</span>
     </div>
     <div class="card-body">
       <div class="parse-help help-tab">
@@ -9409,6 +9409,7 @@ if(parseTA) parseTA.addEventListener("input", () => applyShortcutReplace(parseTA
 
 // --=== 快捷输入功能 end ===--
 
+// v359：轨道实时重绘是核心功能，必须每10秒执行 renderTimeline4/renderTimelineFuture；队列与双时钟同步刷新。
 // v275：轨道、队列及图形统一由单一调度器刷新；自动刷新间隔10秒。
 // v276：Check结果统一完整日期、固定列布局和每页30条。
 // 不主动改变 window.scrollX / window.scrollY；刷新过程串行执行，避免定时刷新与强制刷新重叠。
@@ -9416,6 +9417,7 @@ function refreshFloraLiveViews(){
   if(window.__floraLiveViewsRefreshing)return false;
   window.__floraLiveViewsRefreshing=true;
   try{
+    // 核心实时功能：每次10秒调度都必须重新绘制当前轨道与未来预约轨道。
     renderTimeline4();
     renderTimelineFuture();
     renderTherapistTurnQueue();
