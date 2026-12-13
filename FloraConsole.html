@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v360.html | 首次加载及切回首页立即刷新轨道；保留每10秒实时重绘 -->
+<!-- VERSION: FloraConsole_v361.html | 首页即时刷新后重新开始唯一的10秒实时刷新计时器 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v360">
+<meta name="flora-console-version" content="v361">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -836,7 +836,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <div class="card">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>使用说明书</div>
-      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v360</span>
+      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v361</span>
     </div>
     <div class="card-body">
       <div class="parse-help help-tab">
@@ -1527,8 +1527,8 @@ function init(){
   const inpDate=document.getElementById('inpDate');
   if(inpDate) inpDate.value=formatDate(new Date());
   renderAll(null,true);
-  // v360：首次加载完成首页基础内容后，立即同步绘制当前轨道与未来预约轨道，不等待首个10秒定时周期。
-  refreshFloraLiveViews();
+  // v361：首次加载完成首页基础内容后，立即刷新轨道；刷新结束后才启动唯一的10秒共享计时器。
+  forceFloraLiveViewsRefresh();
   // v357：首屏不预绘制隐藏的统计图和明细表；打开对应标签时由 switchTab() 正常初始化。
   // v226：页面初始化时只自动聚焦一次；之后切换窗口、刷新数据或解析时不再自动抢焦点。
   const initialParseInput=document.getElementById('parseTextarea');
@@ -2911,8 +2911,8 @@ function switchTab(name){
 
  if(name === 'add'){
  document.getElementById('tab-home').classList.remove('hidden');
- // v360：每次切回第一页，立即刷新首页轨道，确保显示最新订单与预约状态。
- refreshFloraLiveViews();
+ // v361：每次切回第一页，立即刷新首页轨道；完成后重置唯一共享计时器，从此刻开始计时10秒。
+ forceFloraLiveViewsRefresh();
  }
 
   if(name==='help'){ helpPageIndex=0; changeHelpPage(0); }
@@ -9413,8 +9413,8 @@ if(parseTA) parseTA.addEventListener("input", () => applyShortcutReplace(parseTA
 
 // --=== 快捷输入功能 end ===--
 
-// v360：首次加载及切回第一页立即刷新轨道；之后每10秒继续执行 renderTimeline4/renderTimelineFuture；队列与双时钟同步刷新。
-// v275：轨道、队列及图形统一由单一调度器刷新；自动刷新间隔10秒。
+// v361：全应用只有这一个实时刷新调度器。首页初次加载/切回时先即时刷新，随后从刷新完成时开始计时10秒。
+// 每次强制刷新会取消并重置同一个计时器，不创建并行计时器；轨道、老师队列、双时钟共用此节奏。
 // v276：Check结果统一完整日期、固定列布局和每页30条。
 // 不主动改变 window.scrollX / window.scrollY；刷新过程串行执行，避免定时刷新与强制刷新重叠。
 function refreshFloraLiveViews(){
@@ -9451,16 +9451,7 @@ function forceFloraLiveViewsRefresh(){
   scheduleFloraLiveViewsRefresh(10000);
 }
 
-// v357：首屏由 init() 完成首页必要内容；时间轴在首次打开标签时渲染，10秒实时刷新在首帧后启动。
-// 避免首屏同步重复绘制队列、统计图和时间轴；不改变后续刷新频率及完整刷新内容。
-if(!window.__floraLiveViewsRefresh){
-  const startInitialRefreshTimer=()=>scheduleFloraLiveViewsRefresh(10000);
-  if(typeof requestAnimationFrame==='function'){
-    requestAnimationFrame(()=>requestAnimationFrame(startInitialRefreshTimer));
-  }else{
-    setTimeout(startInitialRefreshTimer,0);
-  }
-}
+// v361：启动计时器只由 init() 中的 forceFloraLiveViewsRefresh() 负责，避免第二个启动入口。
 
 </script>
 
