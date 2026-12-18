@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v377.html | 修复金额趋势折线图渲染冲突 -->
+<!-- VERSION: FloraConsole_v379.html | 修复金额趋势图日期正则导致订单全部被过滤 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v377">
+<meta name="flora-console-version" content="v379">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1172,9 +1172,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
         <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>金额趋势</div>
         <div class="chart-controls">
           <div class="chart-period" id="chartPeriod">
-            <button class="active" data-period="day" onclick="switchPeriod('day')">按日</button>
-            <button data-period="week" onclick="switchPeriod('week')">按周</button>
-            <button data-period="month" onclick="switchPeriod('month')">按月</button>
+            <button class="active" data-period="day" onclick="switchFloraAmountTrendPeriod('day')">按日</button>
+            <button data-period="week" onclick="switchFloraAmountTrendPeriod('week')">按周</button>
+            <button data-period="month" onclick="switchFloraAmountTrendPeriod('month')">按月</button>
           </div>
         </div>
       </div>
@@ -1438,7 +1438,7 @@ function updateTimezoneClock(){
   try{operatorTimeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'系统时区';}catch(e){}
   const el=document.getElementById('timezoneClock');if(!el)return;
   const now=new NativeDate();
-  el.innerHTML=`<span>业务时间 ${formatTimezoneClock(now,businessTimeZone)} · ${escapeHtml(businessTimeZone)}</span><span>操作员时间 ${formatTimezoneClock(now,operatorTimeZone)} · ${escapeHtml(operatorTimeZone)}</span><span>version: v377</span>`;
+  el.innerHTML=`<span>业务时间 ${formatTimezoneClock(now,businessTimeZone)} · ${escapeHtml(businessTimeZone)}</span><span>操作员时间 ${formatTimezoneClock(now,operatorTimeZone)} · ${escapeHtml(operatorTimeZone)}</span><span>version: v379</span>`;
 }
 // 页面底部时钟在文档解析完成后初始化一次；之后仅跟随轨道统一刷新。
 document.addEventListener('DOMContentLoaded',updateTimezoneClock,{once:true});
@@ -2436,7 +2436,7 @@ function renderAll(queueSnapshot=null,deferHiddenViews=false){
   renderStats();
   // 首次进入首页时，统计图和订单明细所在标签均为隐藏状态，延后到用户打开对应标签再绘制。
   if(!deferHiddenViews){
-    renderChart();
+    renderFloraAmountTrendChart();
     renderHourChart();
     renderSourceBreakdown();
     renderTable();
@@ -2952,7 +2952,8 @@ function switchTab(name){
   if(name==='excelchart')sendOrdersToExcelChart();
 
   if(name==='chart'){
-    renderChart();
+    renderFloraAmountTrendChart();
+    requestAnimationFrame(()=>renderFloraAmountTrendChart());
     renderHourChart();
     renderSourceBreakdown();
 
@@ -7623,23 +7624,50 @@ function batchAddParse(){
 // ============================================================
 // 金额趋势图
 // ============================================================
-function switchPeriod(p){ currentPeriod=p; document.querySelectorAll('#chartPeriod button').forEach(b=>b.classList.toggle('active',b.dataset.period===p)); renderChart(); }
+function switchFloraAmountTrendPeriod(p){
+  currentPeriod=p;
+  document.querySelectorAll('#chartPeriod button').forEach(b=>b.classList.toggle('active',b.dataset.period===p));
+  renderFloraAmountTrendChart();
+}
 
-function renderChart(){
+function renderFloraAmountTrendChart(){
   const wrap=document.getElementById('chartWrap');
   const empty=document.getElementById('chartEmpty');
-  const valid=orders.filter(o=>o.status!=='canceled');
-  if(valid.length===0){wrap.innerHTML='';empty.classList.remove('hidden');return;}
-  empty.classList.add('hidden');
-
-  const groups={};
-  valid.forEach(o=>{const k=getPeriodKey(o.date,currentPeriod);if(!groups[k])groups[k]={count:0,amount:0,date:o.date};groups[k].count++;groups[k].amount+=o.amount;});
-  const keys=Object.keys(groups).sort();
-  const data=keys.map(k=>({key:k,...groups[k]}));
-  const maxBars=currentPeriod==='day'?14:currentPeriod==='week'?8:6;
-  const chartData=data.slice(-maxBars);
-  wrap.innerHTML=drawLineChart(chartData);
-  setupChartPointTooltips(wrap, chartData);
+  if(!wrap||!empty)return;
+  try{
+    const source=Array.isArray(orders)?orders:[];
+    const valid=source.filter(o=>o&&o.status!=='canceled'&&/^\d{4}-\d{2}-\d{2}$/.test(String(o.date||'')));
+    if(valid.length===0){
+      wrap.innerHTML='';
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    const groups=Object.create(null);
+    valid.forEach(o=>{
+      const k=getPeriodKey(String(o.date),currentPeriod);
+      if(!k)return;
+      if(!groups[k])groups[k]={count:0,amount:0,date:String(o.date)};
+      groups[k].count++;
+      const amount=Number(o.amount);
+      if(Number.isFinite(amount))groups[k].amount+=amount;
+    });
+    const keys=Object.keys(groups).sort();
+    const data=keys.map(k=>({key:k,...groups[k]}));
+    const maxBars=currentPeriod==='day'?14:currentPeriod==='week'?8:6;
+    const chartData=data.slice(-maxBars);
+    if(!chartData.length){
+      wrap.innerHTML='';
+      empty.classList.remove('hidden');
+      return;
+    }
+    wrap.innerHTML=drawLineChart(chartData);
+    setupChartPointTooltips(wrap,chartData);
+  }catch(err){
+    wrap.innerHTML=`<div style="padding:18px;color:#b42318;font-size:13px">金额趋势图绘制失败：${escapeHtml(String(err&&err.message||err))}</div>`;
+    empty.classList.add('hidden');
+    console.error('[Flora金额趋势图]',err);
+  }
 }
 
 function getPeriodKey(dateStr,period){
@@ -8866,7 +8894,7 @@ function statsToday(){ overviewToday(); }
 
 function renderStatsCharts(){
   // 渲染折线图（按日/周/月）
-  renderChart();
+  renderFloraAmountTrendChart();
 
   // 渲染时段图（按小时）
   renderHourChart();
@@ -10044,7 +10072,7 @@ document.addEventListener('keydown',e=>{
 </script>
 
 <div id="timezoneClock" class="container" style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px 14px;padding-top:8px;padding-bottom:12px;margin-top:0;color:var(--gray-400);font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums" title="辅助参考时间；业务计算及轨道红线均以业务时区为准">
-  <span>业务时间 --:-- · Pacific/Auckland</span><span>操作员时间 --:-- · 系统时区</span><span>version: v377</span>
+  <span>业务时间 --:-- · Pacific/Auckland</span><span>操作员时间 --:-- · 系统时区</span><span>version: v379</span>
 </div>
 </body>
 </html>
