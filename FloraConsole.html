@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<!-- VERSION: FloraConsole_v361.html | 首页即时刷新后重新开始唯一的10秒实时刷新计时器 -->
+<!-- VERSION: FloraConsole_v377.html | 修复金额趋势折线图渲染冲突 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta name="flora-console-version" content="v361">
+<meta name="flora-console-version" content="v377">
 <title>Flora订单统计台 - Larry</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -517,7 +517,6 @@ input,select,textarea{font-family:inherit;font-size:16px}
 #tab-chart .chart-wrap,#tab-chart #hourChart,#tab-chart .hour-bar-chart{overflow-x:hidden;}
 #tab-list .table-wrap{overflow-x:auto;scrollbar-gutter:stable;}
 #tab-excelchart .card-body{padding-right:16px!important;min-width:0;}
-#excelChartFrame{max-width:100%;}
 #todayList.hidden{display:none!important;}
 
 </style>
@@ -731,7 +730,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
     </div>
     <div class="header-actions">
       <span class="header-order-count" id="headerOrderCount">总订单：<strong>0</strong></span>
-      <button class="btn btn-outline" onclick="openBusinessTimezoneSettings()" title="设置业务时区">业务时区</button>
+      <button class="btn btn-outline" onclick="openBusinessTimezoneSettings()" title="设置业务时区" aria-label="设置业务时区">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.8 9h18.4M2.8 15h18.4M12 2.5c2.4 2.6 3.6 5.8 3.6 9.5s-1.2 6.9-3.6 9.5c-2.4-2.6-3.6-5.8-3.6-9.5S9.6 5.1 12 2.5z"/></svg>
+        <span>业务时区</span>
+      </button>
       <button class="btn btn-outline" onclick="openShopMap()" title="校区编号映射表">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         <span>校区映射</span>
@@ -825,9 +827,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
      ============================================================ -->
 <section id="tab-excelchart" class="tab-content hidden">
   <div class="card">
-    <div class="card-header"><div class="card-title">FloraClub 广告数据分析图</div><span style="font-size:12px;color:var(--gray-400)">基于 line_chart_016 · 切换选项卡保留 Excel 数据</span></div>
+    <div class="card-header"><div class="card-title">FloraClub 广告数据分析图</div><span style="font-size:12px;color:var(--gray-400)">直接嵌入 Flora Console · 切换选项卡保留 Excel 数据</span></div>
     <div class="card-body" style="padding:8px 16px 16px;min-width:0">
-      <iframe id="excelChartFrame" title="FloraClub 广告数据分析图" style="display:block;width:100%;height:1150px;min-height:900px;border:0;background:#f3f6fa;border-radius:8px" loading="lazy"></iframe>
+      <div id="floraClubChartApp" style="display:block;width:100%;min-width:0"></div>
     </div>
   </div>
 </section>
@@ -836,7 +838,6 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <div class="card">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>使用说明书</div>
-      <span style="font-size:12px;color:var(--gray-400)">Flora Console · 操作流程与命令参考 · version: v361</span>
     </div>
     <div class="card-body">
       <div class="parse-help help-tab">
@@ -854,6 +855,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div class="parse-help-example"><code>daisy,3,160,60,4,1107</code> → 若映射中 daisy 属于校区4，则自动归入41号校区。<br><code>7 daisy,3,160,60,4,1107</code> → 明确写了校区7，因此以校区7为准。</div>
             <div><strong>完整格式示例：</strong><code>4 qianbook,7,280,60,喷水，红色内衣和长袜,2140,2000,x</code>。预约回填字段依次是校区、老师/预约标记、序号、金额、时长、备注、客人尾号、时间、删除标记 x；备注与尾号分开填写，不再使用“尾号(备注)”格式。book 表示预约。</div>
             <div><strong>无序号格式：</strong><code>4 neha,160,60,3538(jbh),1500</code>。系统自动分配序号；括号中的 j/b/h 分别表示接线、银行转账和一瓶蜂蜜。也支持 <code>4 eva,160,45,次口,4662,1030</code>：自动分配序号，金额160元、45分钟、备注“次口”、尾号4662；若10:30尚未到则自动识别为book预约，已到/已过则为正式订单。</div>
+            <div><strong>微信群三段式记录：</strong>老师昵称、微信发送时间、<code>序号/金额/时长</code>（例如 <code>Daisy</code>、<code>2026年12月13日 16:54</code>、<code>5/1600/60</code>）。金额与时长不会被识别为客人尾号；不自动添加「场外」。按业务时区判断发送时间：未来时间自动识别为预约（book），已到或已过时间识别为正式订单；明确的「约／自约」标记仍保留。</div>
             <div><strong>无金额/时长简写预约：</strong><code>7 ding,80-20分钟,2170,1300</code> → 自动分配序号，老师识别为 <code>dingbook</code>（若13:00尚未到），备注原样保留为“80-20分钟”，尾号2170，金额和时长未知。此格式为：校区 老师,备注,四位尾号,时间；未来时间自动预约，已到/已过时间不自动加 book。</div>
             <div>金额和时长可以互换；金额可留空、写 <code>-</code> 或 <code>x</code> 表示价格未知。字段允许留空，但要保留逗号分隔符。时间常用四位 HHMM，例如 <code>1500</code>；三位旧时间也兼容，1～2位数字表示从解析时刻起的分钟偏移。</div>
           </div>
@@ -865,7 +867,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           </div>
           <div class="parse-help-section">
             <div class="parse-help-title">3. 业务时区与操作员时区</div>
-            <div>系统将业务时区与操作员系统时区分开。默认业务时区为 <code>Pacific/Auckland</code>（新西兰），可点击顶部「业务时区」修改为任意有效 IANA 时区名称，例如 <code>Australia/Sydney</code> 或 <code>Asia/Shanghai</code>。夏令时自动处理。 内部采用时区格式化器缓存，避免每次读取日期字段都重新创建格式化器。</div>
+            <div>系统将业务时区与操作员系统时区分开。默认业务时区为 <code>Pacific/Auckland</code>（新西兰），可点击顶部带地球图标的「业务时区」按钮修改为任意有效 IANA 时区名称，例如 <code>Australia/Sydney</code> 或 <code>Asia/Shanghai</code>。夏令时自动处理。 内部采用时区格式化器缓存，避免每次读取日期字段都重新创建格式化器。</div>
             <div>所有业务日期与时间统一使用业务时区：订单输入/解析、预约、查询命令、统计、老师队列、Break、Today Overview、时间轴及轨道红色当前时间线。切换业务时区后，系统当前时刻、带时间戳的操作记录及时间轴位置按新时区重新计算；已录入订单的日期/时刻字段保留原始数值，不会批量改写。</div>
             <div>操作员时间自动跟随当前设备系统时区，仅作为参考显示，不参与订单、查询、统计或轨道计算。</div>
             <div>页面底部的业务时间/操作员时间仅作辅助参考，不显示秒数，并跟随轨道现有统一10秒刷新节奏；不另设时钟计时器。轨道红色当前时间线仍按业务时间运行。</div>
@@ -874,7 +876,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
             <div class="parse-help-title">4. 微信群记录导入</div>
             <div>在「老师昵称映射」中设置微信昵称、标准老师名称及所属校区。普通订单可直接写标准老师姓名，不必在最前面加校区编号；若订单行明确写了校区编号，则以手动编号为准。微信群记录可省略第一行校区编号，程序按每位发送者的标准姓名/昵称映射自动确定校区；也可在第一行填写校区编号，作为整批记录的手动指定校区。微信复制内容中的时间先按操作员设备系统时区解释，再自动转换为当前业务时区；转换后的日期和时间才用于订单录入、预约判断及统计。</div>
             <div class="parse-help-example"><code>7<br>蓝蓝<br>2026年11月04日 13:05<br>7/100/20/1</code> → 按映射表将蓝蓝转换为标准老师名称，并生成13:05订单。</div>
-            <div>支持常见中文日期、上午/下午和24小时制时间；无映射昵称、普通聊天文字及非订单消息会忽略。所属校区按标准老师姓名保存；同一姓名的昵称别名共用所属校区。微信映射与 Excel 图表中的 Remark ↔ Flora 对照表是两套独立配置。</div>
+            <div>微信自然语言预约如“5点半约”未注明上午/下午时，按消息发送时刻选择最近的未来时刻；支持常见中文日期、上午/下午和24小时制时间；无映射昵称、普通聊天文字及非订单消息会忽略。三段式“序号/金额/时长”按实际正式订单处理，不带客人尾号，也不会因发送时间在未来而自动变成预约；只有明确的预约格式才识别尾号。所属校区按标准老师姓名保存；同一姓名的昵称别名共用所属校区。微信映射与 Excel 图表中的 Remark ↔ Flora 对照表是两套独立配置。</div>
           </div>
         </div>
 
@@ -922,7 +924,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
           <div class="parse-help-section">
             <div class="parse-help-title">9. chart 统计图命令</div>
             <div><strong>老师最近N天折线图：</strong><code>chart 7 truda</code>；多位老师用逗号分隔，例如 <code>chart 7 truda,ella o</code>。天数范围1～365，末尾 <code>o</code> 按订单数，<code>m</code> 按金额。</div>
-            <div><strong>Break请假记录：</strong><code>set 老师 break</code> 手动进入Break；<code>set 老师 out</code> 一小时后自动进入Break；<code>set 老师 in</code> 或 <code>set 老师 4</code> 移回队列时都会记录返回时间。<code>check break</code> / <code>check break kitty</code> 查询休息记录；可加开始和结束日期。<code>chart break</code> 按老师Break累计时长从多到少显示柱状排名；<code>chart break 7</code> 只统计7号校区。<code>chart break kitty</code> 显示该老师最近30天的每日Break时段；每天最多一行，同一天多次Break显示在同一行的不同时间位置，没有Break的日期不显示；跨天Break按自然日切分，前一天结束于24:00、后一天从00:00开始，未返回记录持续显示到当前时间。可指定日期范围，例如 <code>chart break kitty 11-01 12-11</code>。图表上方显示有Break的天数、Break总段数和累计休息小时数；悬停橙色区间可查看每段时间。Break期间如有真实订单，将按订单发生时间自动结束Break；后期补录或修改订单也会修正Break结束时间。Break历史随订单数据一并写入每日JSON备份；已结束记录保留60天，未结束的Break持续保留。</div>
+            <div><strong>Break请假记录：</strong><code>set 老师 break</code> 手动进入Break；<code>set 老师 out</code> 一小时后自动进入Break；<code>set 老师 in</code> 或 <code>set 老师 4</code> 移回队列时都会记录返回时间。<code>check break</code> / <code>check break kitty</code> 查询休息记录；可加开始和结束日期。<code>chart break</code> 按老师Break累计时长从多到少显示柱状排名；<code>chart break 7</code> 只统计7号校区。<code>chart break kitty</code> 显示该老师最近30天的每日Break时段；每天最多一行，同一天多次Break显示在同一行的不同时间位置，没有Break的日期不显示；跨天Break按自然日切分，前一天结束于24:00、后一天从00:00开始，未返回记录持续显示到当前时间。可指定日期范围，例如 <code>chart break kitty 11-01 12-11</code>。图表上方显示有Break的天数、Break总段数和累计休息小时数；悬停橙色区间可查看每段时间。Break期间如有真实订单，将按订单发生时间自动结束Break；后期补录或修改订单也会修正Break结束时间。连续Break不足1小时的已结束记录会直接丢弃，不写入JSON备份；未结束的Break为保证计时仍暂时保留，达到1小时后正常计入，达到1小时后结束的记录保留60天。</div>
             <div><strong>休息日统计：</strong><code>check holiday truda</code> 列出老师最近30个完整自然日的休息日期；<code>check holiday 4</code> 只统计4号校区全部老师并按休息天数从多到少排名；老师查询可指定开始和结束日期。<code>chart truda</code> 或 <code>chart holiday truda</code> 显示最近30天每日订单数折线图，并统计天数、零订单天数；也可用 chart holiday 指定日期范围。<code>chart holiday</code> 按老师Holiday天数从多到少显示柱状排名；<code>chart holiday 4</code> 只统计4号校区。</div>
             <div><strong>时段工作计数：</strong>执行 <code>check HHMM-HHMM</code> 查询指定时段；“时段订单数”按订单时长折算：每笔订单先计1，超过60分钟后，每增加一个不足或完整的60分钟再加1。例：60分钟计1，120分钟计2，150分钟计3；时长未知按1计。总计、各校区和各老师的时段订单数均使用此规则；标题中的“实际订单”仍显示真实订单笔数。book预约和已取消订单不计入。</div>
             <div><strong>日期范围排名柱图：</strong><code>chart 10-1 10-31</code>；加校区编号只统计该校区，例如 <code>chart 10-1 10-31 4 o</code>。</div>
@@ -997,7 +999,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
     <div class="card-body" style="padding:9px 10px 0">
       <div id="timelineQueue_4" class="turn-queue-inline"></div>
       <div class="timeline-now-banner"><span id="timeline4NowText" class="timeline-now-banner-text"></span></div>
-      <section id="timeline4" class="timeline-section">        <div class="timeline-axis"></div>
+      <section id="timeline4" class="timeline-section">
+        <div class="timeline-axis"></div>
         <div id="timeline4NowLine" class="timeline-now-line"></div>
         <div id="timelineRooms"></div>
       </section>
@@ -1435,7 +1438,7 @@ function updateTimezoneClock(){
   try{operatorTimeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'系统时区';}catch(e){}
   const el=document.getElementById('timezoneClock');if(!el)return;
   const now=new NativeDate();
-  el.innerHTML=`<span>业务时间 ${formatTimezoneClock(now,businessTimeZone)} · ${escapeHtml(businessTimeZone)}</span><span>操作员时间 ${formatTimezoneClock(now,operatorTimeZone)} · ${escapeHtml(operatorTimeZone)}</span>`;
+  el.innerHTML=`<span>业务时间 ${formatTimezoneClock(now,businessTimeZone)} · ${escapeHtml(businessTimeZone)}</span><span>操作员时间 ${formatTimezoneClock(now,operatorTimeZone)} · ${escapeHtml(operatorTimeZone)}</span><span>version: v377</span>`;
 }
 // 页面底部时钟在文档解析完成后初始化一次；之后仅跟随轨道统一刷新。
 document.addEventListener('DOMContentLoaded',updateTimezoneClock,{once:true});
@@ -1518,9 +1521,30 @@ function changeCheckResultPage(delta){ checkResultPage=Math.max(0,checkResultPag
 function toggleCheckYSummaryMetric(){ checkYSummaryMetric=checkYSummaryMetric==='count'?'amount':'count'; renderCheckResults(); }
 
 // ============================================================
+// 首页模块顺序：标题 → 41号校区老师队列 → 批量输入/解析 → 预约队列 → 今天要处理
+// ============================================================
+function arrangeHomeSections(){
+  const main=document.querySelector('main.main');
+  const tabHome=document.getElementById('tab-home');
+  const turnQueue=document.getElementById('therapistTurnQueue');
+  const futureQueue=document.getElementById('therapistFutureQueue');
+  const addTab=document.getElementById('tab-add');
+  const today=document.querySelector('.today-section');
+  const tabs=main?.querySelector('.tabs');
+  if(!main||!turnQueue||!futureQueue||!addTab||!today||!tabs)return;
+  // 41号队列放在标签栏之前；预约队列和待处理区紧跟订单解析区。
+  main.insertBefore(turnQueue,tabs);
+  const oldHome=tabHome;
+  if(oldHome){oldHome.remove();}
+  addTab.insertAdjacentElement('afterend',futureQueue);
+  futureQueue.insertAdjacentElement('afterend',today);
+}
+
+// ============================================================
 // 初始化
 // ============================================================
 function init(){
+  arrangeHomeSections();
   updateTimezoneClock();
   loadData();
   if(orders.length===0) seedDemoData();
@@ -1886,10 +1910,15 @@ function pruneTherapistBreakHistory(now=new Date()){
   const before=therapistQueueData.breakHistory.length;
   therapistQueueData.breakHistory=therapistQueueData.breakHistory.filter(record=>{
     if(!record||typeof record!=='object')return false;
-    // 仍处于 Break 的记录必须保留，直到实际召回/离开 Break。
-    if(!record.returnAt)return true;
     const startedAt=Date.parse(record.breakAt||'');
-    return Number.isFinite(startedAt)&&startedAt>=cutoff;
+    if(!Number.isFinite(startedAt))return false;
+    // 尚未结束的Break必须保留，以便计时达到1小时后纳入统计。
+    if(!record.returnAt)return true;
+    const endedAt=Date.parse(record.returnAt);
+    if(!Number.isFinite(endedAt))return false;
+    // 已结束且连续不足1小时：直接从原始历史中删除，避免写入JSON及后续备份。
+    if(endedAt-startedAt<60*60*1000)return false;
+    return startedAt>=cutoff;
   });
   return before-therapistQueueData.breakHistory.length;
 }
@@ -1996,7 +2025,8 @@ function reconcileTherapistBreakHistoryWithOrders(persist=true){
     const outList=getTherapistQueueOutList(shopCode,false);
     const outIndex=outList.findIndex(person=>person&&person.mode==='break'&&queueNormalizeName(person.key||person.name)===targetKey);
     if(record.returnSource==='order'&&record.returnAt){
-      if(outIndex>=0){outList.splice(outIndex,1);changed=true;}      // Break结束只改变离岗状态，不得删除老师此前人工设置的虚拟排序时间。
+      if(outIndex>=0){outList.splice(outIndex,1);changed=true;}
+      // Break结束只改变离岗状态，不得删除老师此前人工设置的虚拟排序时间。
       // 真实订单的时间会在队列快照中临时覆盖虚拟时间；订单删除后自动恢复虚拟时间。
     }else if(!record.returnAt&&outIndex<0){
       outList.push({key:String(record.key||targetKey),name:String(record.name||record.key||targetKey),mode:'break',outAt:record.breakAt,breakAt:record.breakAt});changed=true;
@@ -2886,24 +2916,25 @@ function toggleTodayList(){
   if(list)list.classList.toggle('hidden',todayListCollapsed);
   if(btn){btn.textContent=todayListCollapsed?'展开列表[1]':'折叠列表[1]';btn.setAttribute('aria-expanded',String(!todayListCollapsed));}
 }
-function setExcelChartFrameHeight(height){
-  const frame=document.getElementById('excelChartFrame');
-  if(frame&&Number.isFinite(Number(height)))frame.style.height=Math.max(900,Math.min(2600,Number(height)))+'px';
-}
 function sendOrdersToExcelChart(){
-  const frame=document.getElementById('excelChartFrame');
-  if(!frame?.contentWindow)return;
   const currentOrders=orders.filter(o=>o && o.status!=='canceled' && !/book/i.test(String(o.sales||''))).map(o=>({date:o.date,sales:o.sales,shopCode:o.shopCode,shopName:o.shopName,status:o.status}));
-  frame.contentWindow.postMessage({type:'flora-console-orders',orders:currentOrders},'*');
+  if(typeof window.setFloraChartControllerOrders==='function')window.setFloraChartControllerOrders(currentOrders);
 }
-window.addEventListener('message',event=>{
-  if(event.data?.type==='flora-chart-height')setExcelChartFrameHeight(event.data.height);
-});
 
 // ============================================================
 // Tab 切换
 // ============================================================
 function switchTab(name){
+  // v368：鼠标点击与 Ctrl+D 共用今日概览初始化；默认显示 09:30～21:30 时段订单统计表。
+  if(name==='future'&&!checkPeriodRange){
+    const date=statsDate||todayStr();
+    checkPeriodRange={date,start:'0930',end:'2130',startMinutes:570,endMinutes:1290,crossesMidnight:false};
+  }
+  // v366：预约队列（按老师）和“今天要处理”只在录入首页显示；切换到其他界面时隐藏整个模块，切回首页恢复。
+  const futureQueuePanel=document.getElementById('therapistFutureQueue');
+  if(futureQueuePanel) futureQueuePanel.classList.toggle('hidden',name!=='add');
+  const todayPanel=document.querySelector('.today-section');
+  if(todayPanel) todayPanel.classList.toggle('hidden',name!=='add');
   // 切换选项卡时不清除 Ctrl+E 内嵌图表的 Excel 数据；仅由图表内的“清除 Excel”按钮主动清除。
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));
   document.querySelectorAll('.tab-content').forEach(c=>c.classList.add('hidden'));
@@ -2918,14 +2949,7 @@ function switchTab(name){
   if(name==='help'){ helpPageIndex=0; changeHelpPage(0); }
   if(name==='shortcut'){const view=document.getElementById('therapistStatsView');if(view)setTherapistStatsView(view.value||'week');}
 
-  if(name==='excelchart'){
-    ensureExcelChartFrameLoaded();
-    const frame=document.getElementById('excelChartFrame');
-    if(frame?.contentWindow){
-      const currentOrders=orders.filter(o=>o && o.status!=='canceled' && !/book/i.test(String(o.sales||''))).map(o=>({date:o.date,sales:o.sales,shopCode:o.shopCode,shopName:o.shopName,status:o.status}));
-      frame.contentWindow.postMessage({type:'flora-console-orders',orders:currentOrders},'*');
-    }
-  }
+  if(name==='excelchart')sendOrdersToExcelChart();
 
   if(name==='chart'){
     renderChart();
@@ -2995,7 +3019,8 @@ function resetForm(){
 // 消息解析
 // ============================================================
 // Real format: shop code appears once, followed by orders (possibly across multiple lines).
-// A line starting with a number + space = new shop declaration.// Lines NOT starting with a number = continuation of the previous shop's orders.
+// A line starting with a number + space = new shop declaration.
+// Lines NOT starting with a number = continuation of the previous shop's orders.
 // Each order: sales/seqNo/amount/duration/[room/]time
 // e.g.:
 // 1 alma/1/100/30/1/1132
@@ -3526,6 +3551,10 @@ function getBreakHistoryRows(name='',range=null){
   const history=getTherapistBreakHistory(false).slice();
   const rows=history.filter(r=>{
     if(!r||!r.breakAt||!breakRecordNameMatch(r,name))return false;
+    const breakStart=Date.parse(r.breakAt);
+    const breakEnd=Date.parse(r.returnAt||new Date().toISOString());
+    // 连续Break不足60分钟不计入记录、图表及累计统计；未结束记录满60分钟后才显示。
+    if(!Number.isFinite(breakStart)||!Number.isFinite(breakEnd)||breakEnd-breakStart<60*60*1000)return false;
     const start=formatDate(new Date(r.breakAt)),end=r.returnAt?formatDate(new Date(r.returnAt)):'9999-12-31';
     return !range||(start<=range.end&&end>=range.start);
   });
@@ -3995,6 +4024,7 @@ function handleCheckCommand(text){
     if(d.getFullYear()!==year || d.getMonth()!==month-1 || d.getDate()!==day) return null;
     return formatDate(d);
   };
+
   // check break [老师] [开始日期 结束日期]：显示进入/返回Break的完整记录。
   const breakQuery=keyword.match(/^break(?:\s+(.+?))?(?:\s+(\d{1,2}[-/]\d{1,2})(?:\s+(\d{1,2}[-/]\d{1,2}))?)?$/i);
   if(breakQuery){
@@ -4409,7 +4439,7 @@ function convertWechatLogToOrders(inputText){
     const time=String(hour).padStart(2,'0')+String(businessStamp.getMinutes()).padStart(2,'0');
     // v168：只清理消息内容中的格式噪声，不改动数字、英文字母及中文业务标记。
     // 保留数字/字母/中文、斜杠、逗号和空白；括号、表情及其他杂字符忽略。
-    let message=rawMessage.replace(/／/g,'/').replace(/，/g,',').replace(/\/{2,}/g,'/').replace(/,{2,}/g,',').replace(/[^\dA-Za-z\u4e00-\u9fff\/,：:.点半下午上午晚上早上清晨中午\s]/g,'').trim();
+    let message=rawMessage.replace(/／/g,'/').replace(/，/g,',').replace(/\/{2,}/g,'/').replace(/,{2,}/g,',').replace(/[^\dA-Za-z\u4e00-\u9fff\/,：:.点半下午上午晚上早上清晨中午\-\s]/g,'').trim();
     const containsHoneyWord=/蜂蜜/.test(message);
     const looksLikeOrderMessage=/^\s*\d+\s*[\/,]/.test(message);
     if(containsHoneyWord && !looksLikeOrderMessage){
@@ -4454,13 +4484,25 @@ function convertWechatLogToOrders(inputText){
       let hh=/^\d+$/.test(hourToken)?Number(hourToken):(chineseHours[hourToken]||0);
       let mm=explicitClock[4]!==undefined?Number(explicitClock[4]):(explicitClock[5]==='半'?30:Number(explicitClock[5]||0));
       const messageHour=hour;
+      let inferredDayOffset=0;
       if(period==='下午'||period==='晚上'||period==='夜里') { if(hh<12) hh+=12; }
       else if(period==='上午'||period==='早上'||period==='清晨') { if(hh===12) hh=0; }
       else if(period==='中午') { if(hh<11) hh+=12; }
-      else if(hh<12 && messageHour>=12 && (hh<messageHour || (hh===messageHour && mm<=minute))) hh+=12;
+      else if(!period && hh>=1 && hh<=11){
+        // 无上午/下午时，在今天剩余时间内选择最近的未来时刻。
+        // 例如11:28收到“5点半约”，05:30已过，应选17:30；22:00收到则选次日05:30。
+        const nowMinutes=messageHour*60+minute;
+        const candidates=[hh*60+mm,(hh+12)*60+mm]
+          .map(value=>({value,dayOffset:value>nowMinutes?0:1}))
+          .sort((a,b)=>(a.dayOffset*1440+a.value)-(b.dayOffset*1440+b.value));
+        const chosen=candidates[0];
+        hh=Math.floor(chosen.value/60);
+        mm=chosen.value%60;
+        inferredDayOffset=chosen.dayOffset;
+      }
       if(hh>=0 && hh<24 && mm>=0 && mm<60){
-        // v292：相对日期以该条微信消息时间戳为基准，而不是解析时的系统日期。
-        const dayOffset=relativeDay==='明天'?1:(relativeDay==='后天'?2:0);
+        // 日期以该条微信消息时间戳为基准；无上午/下午时已选择最近的未来时刻。
+        const dayOffset=(relativeDay==='明天'?1:(relativeDay==='后天'?2:0))+inferredDayOffset;
         const appointmentDate=dateWithOffset(date,dayOffset);
         if(!firstDate) firstDate=appointmentDate;
         const originalWechatDate=activeWechatDate;
@@ -4492,6 +4534,14 @@ function convertWechatLogToOrders(inputText){
       pushWechatOrder(standardName,`${standardName},${takeaway[1]},350,60,${marks},${time}`);
       continue;
     }
+    // v376：微信扩展短格式“序号/金额-时长-教室接线”。
+    // 例如 1/150-30-1接线 = 序号1、金额150、30分钟、教室1、接线订单；订单时间取微信消息时间。
+    const roomPhonePair=message.match(/^\s*(\d+)\s*[\/,]\s*(\d{1,4})\s*-\s*(\d{1,3})\s*-\s*(\d{1,3})\s*接线\s*$/i);
+    if(roomPhonePair){
+      if(!firstDate) firstDate=date;
+      pushWechatOrder(standardName,`${standardName},${roomPhonePair[1]},${roomPhonePair[2]},${roomPhonePair[3]},${roomPhonePair[4]}j,${time},__WA_ROOM__`);
+      continue;
+    }
     // v182：短格式“序号/数字/数字[约]”按较大值=金额、较小值=时长；时间取微信消息时间。
     // 例如 3/200/60约 -> name,3,200,60,场外y,2340；1/30/150 -> name,1,150,30,场外,1232。
     const shortPair=message.match(/^\s*(\d+)\s*[\/,]\s*(\d{1,4})\s*[\/,]\s*(\d{1,4})\s*(约|自约)?\s*$/i);
@@ -4501,7 +4551,7 @@ function convertWechatLogToOrders(inputText){
         const amount=Math.max(first,second), duration=Math.min(first,second);
         const self=!!shortPair[4];
         if(!firstDate) firstDate=date;
-        pushWechatOrder(standardName,`${standardName},${shortPair[1]},${amount},${duration},场外${self?'y':''},${time}`);
+        pushWechatOrder(standardName,`${standardName},${shortPair[1]},${amount},${duration},${time},__WA_ACTUAL${self?'_Y':''}__`);
         continue;
       }
     }
@@ -4966,10 +5016,15 @@ function parseMessages(){
     return (bank?'b':'')+(self?'y':'')+(card?'c':'')+(vip?'v':'')+(phone?'j':'')+'h'.repeat(honeyCount);
   };
   const tagChain=`${tagToken}(?:\\s*${tagToken})*`;
+  // v376：修正VIP备注保护正则，确保预约订单完整保留“vip”文本；正式订单的v标记仍显示皇冠。
+  // 先保护备注，避免独立标记规范化把 vip 截短成 v。
+  const vipNotePlaceholder='__FLORA_VIP_NOTE__';
+  text=text.replace(/([,/]\s*\d{1,3}\s*[,/]\s*)vip(?=\s*[,/]\s*\d{3,4}\s*[,/]\s*\d{3,4}(?:\s*[,/]|\s*$))/gi,(all,prefix)=>prefix+vipNotePlaceholder);
   // 房间字段：2vlp自约刷卡转账接线、2接线 vip 刷卡。
   text=text.replace(new RegExp(`(\\d+)\\s*(${tagChain})(?=\\s*[,/;]|\\s*$)`,'gi'),(all,num,marks)=>num+canonicalizeTags(marks));
   // 独立字段：/vip刷卡转账接线自约 或 /转账/刷卡/vip。
   text=text.replace(new RegExp(`([,/;]\\s*)(${tagChain})(?=\\s*[,/;]|\\s*$)`,'gi'),(all,sep,marks)=>sep+canonicalizeTags(marks));
+  text=text.replaceAll(vipNotePlaceholder,'vip');
 
   const lines=text.split('\n').map(l=>l.trim()).filter(l=>l);
   parseResults=[];
@@ -4993,6 +5048,7 @@ function parseMessages(){
       // ⭐ 识别预约格式：如 "4 2200 daisy" / "4 20 daisy" / "7 2200 truda 3369 demo"
     const futureParts = line.split(/\s+/);
     if(futureParts.length >= 3 && /^\d+$/.test(futureParts[0])){
+
       const shop = futureParts[0];
       const timeOrOffset = futureParts[1];
       const sales = futureParts[2];
@@ -5107,6 +5163,56 @@ function parseMessages(){
   // Helper: extract all orders from a text string, assign to current shop
   function extractOrders(text){
     const resultStartIndex=parseResults.length;
+
+    // v376：微信扩展格式专用解析，保留教室号及接线属性，并按微信消息时间判断未来预约。
+    const wechatRoomOrderRegex=/(^|[\s;])([a-zA-Z\u4e00-\u9fa5][\w\u4e00-\u9fa5（）@〔〕+\-\[\]]*)[,/]([0-9]+)[,/]([0-9]+(?:\.[0-9]+)?)[,/]([0-9]{1,3})[,/](\d{1,3})j[,/](\d{4})[,/]__WA_ROOM__(?=\s|$|[;])/g;
+    wechatRoomOrderRegex.lastIndex=0;
+    text=text.replace(wechatRoomOrderRegex,(whole,prefix,sales,seqText,amountText,durationText,roomText,rawTime)=>{
+      const timeInfo=resolveOrderTimeInfo(String(rawTime||''),parseBaseMinutes);
+      if(!timeInfo.time) return whole;
+      const targetDate=dateWithOffset(parsedDate||todayStr(),timeInfo.dayOffset);
+      const targetMinutes=parseInt(timeInfo.time.slice(0,2),10)*60+parseInt(timeInfo.time.slice(2),10);
+      const isFutureDate=targetDate>todayStr();
+      const isFutureTimeToday=targetDate===todayStr() && targetMinutes>parseBaseMinutes;
+      const autoBookFuture=!/book/i.test(sales) && (isFutureDate||isFutureTimeToday);
+      const orderSales=autoBookFuture?sales+'book':sales;
+      const seqNo=parseInt(seqText,10)||1;
+      const room=String(roomText||'');
+      parseResults.push({
+        id:uid(),raw:`${orderSales},${seqText},${amountText},${durationText},${room}j,${rawTime}`,
+        shopCode:currentShopCode,shopName:currentShopName,sales:orderSales,seqNo,
+        amount:Number(amountText),amountUnknown:false,time:timeInfo.time,duration:String(durationText),room,guestTail:'',note:'',
+        phoneOrder:true,selfBooked:false,bankTransfer:false,cardPayment:false,vip:false,honey:false,honeyCount:0,
+        extra:[`停留${durationText}分`,`教室:${room}`,'接线订单',autoBookFuture?'微信预约订单':'微信实际订单','无客人尾号'].join(' · '),
+        dayOffset:timeInfo.dayOffset,autoCompleted:true,matched:true,selected:true
+      });
+      return prefix;
+    });
+
+    // v363：微信三段式“序号/金额/时长”专用解析。发送时间是订单时间，不是尾号；未来时间必须自动识别为预约。
+    // convertWechatLogToOrders 会追加内部标记 __WA_ACTUAL__，在紧凑格式及尾号规则之前直接接管。
+    const wechatActualOrderRegex=/(^|[\s;])([a-zA-Z\u4e00-\u9fa5][\w\u4e00-\u9fa5（）@〔〕+\-\[\]]*)[,/]([0-9]+)[,/]([0-9]+(?:\.[0-9]+)?)[,/]([0-9]{1,4})[,/](\d{4})[,/]__WA_ACTUAL(_Y)?__(?=\s|$|[;])/g;
+    wechatActualOrderRegex.lastIndex=0;
+    text=text.replace(wechatActualOrderRegex,(whole,prefix,sales,seqText,amountText,durationText,rawTime,selfMark)=>{
+      const timeInfo=resolveOrderTimeInfo(String(rawTime||''),parseBaseMinutes);
+      if(!timeInfo.time) return whole;
+      const seqNo=parseInt(seqText,10)||1;
+      const amount=Number(amountText);
+      const targetDate=dateWithOffset(parsedDate||todayStr(),timeInfo.dayOffset);
+      const targetMinutes=parseInt(timeInfo.time.slice(0,2),10)*60+parseInt(timeInfo.time.slice(2),10);
+      const isFutureDate=targetDate>todayStr();
+      const isFutureTimeToday=targetDate===todayStr() && targetMinutes>parseBaseMinutes;
+      const autoBookFuture=!/book/i.test(sales) && (isFutureDate||isFutureTimeToday);
+      const orderSales=autoBookFuture?sales+'book':sales;
+      parseResults.push({
+        id:uid(),raw:`${orderSales},${seqText},${amountText},${durationText},${rawTime}`,
+        shopCode:currentShopCode,shopName:currentShopName,sales:orderSales,seqNo,
+        amount,amountUnknown:false,time:timeInfo.time,duration:String(durationText),room:'',guestTail:'',note:'',selfBooked:!!selfMark,
+        extra:[`停留${durationText}分`,autoBookFuture?'微信预约订单':'微信实际订单','无客人尾号',selfMark?'自约':''].filter(Boolean).join(' · '),
+        dayOffset:timeInfo.dayOffset,autoCompleted:true,matched:true,selected:true
+      });
+      return prefix;
+    });
 
     // v347：最高优先级识别新预约回填格式的删除指令：老师book,序号,金额,时长,备注,尾号,时间,x。
     // 备注可以以 y/b/c/v/j/h 开头（例如 y专属），必须按独立备注字段处理，不能误判为旧式标记。
@@ -5992,7 +6098,8 @@ function parseMessages(){
         const isConfirmedClockTime = /^\d{4}$/.test(rawTime) &&
           targetDate===todayDate && dayOffset===0 && actualTimeMinutes>=0 &&
           actualTimeMinutes<=parseBaseMinutes;
-        let confirmedPairApplied=false, confirmedAmountFieldIndex=-1;        if(isConfirmedClockTime){
+        let confirmedPairApplied=false, confirmedAmountFieldIndex=-1;
+        if(isConfirmedClockTime){
           const candidates=[];
           if(isNum(rawAmount)) candidates.push({value:num(rawAmount),source:'amount',index:-1});
           middleFields.forEach((field,index)=>{
@@ -6991,7 +7098,8 @@ function renderCheckResults(){
         lastRenderedMarkerName='';
       }
       if(isGroupedMarkerResult){
-        const markerName=String(r.sales||'未知老师').replace(/book/ig,'').trim()||'未知老师';        const markerNameKey=normalizeCheckSalesName(markerName);
+        const markerName=String(r.sales||'未知老师').replace(/book/ig,'').trim()||'未知老师';
+        const markerNameKey=normalizeCheckSalesName(markerName);
         if(markerNameKey!==lastRenderedMarkerName){
           const markerRows=checkRows.filter(x=>String(x.date||'未知日期')===String(r.date||'未知日期') && normalizeCheckSalesName(x.sales)===markerNameKey);
           const markerIcons={b:'🏦',y:'📞',c:'💳',v:'♛',j:'☎️',h:'🍯'};
@@ -7991,6 +8099,7 @@ function renderTherapistBarsByShop(){
 function renderTherapistBar(shopCode){
   renderTherapistBarsByShop();
 }
+
 // ---- Table ----
 function renderFilterShops(){
   const sel=document.getElementById('filterShop');
@@ -8989,7 +9098,8 @@ function renderTimelineShop(shopCode,wrapId,nowLineId,nowTextId){
       block.style.color=phase==='yellow'?'#1F2937':'#FFF';
       if(phase==='yellow') block.style.border=`1px solid ${shopColors.border}`;
       else if(phase==='ended') block.style.border=`1px solid ${endedBorder}`;
-      else block.style.border=`1px solid ${shopColors.border}`;      if(timelineOrderHasExclusive(o)) block.style.setProperty('--exclusive-border-color',phase==='ended'?endedBorder:shopColors.border);
+      else block.style.border=`1px solid ${shopColors.border}`;
+      if(timelineOrderHasExclusive(o)) block.style.setProperty('--exclusive-border-color',phase==='ended'?endedBorder:shopColors.border);
       // v300：仅 Ctrl+X 教室时间轴色块显示老师姓名；预约队列（按老师）保持 v298 原样。
       block.textContent=String(o.sales||'').replace(/book/ig,'').trim();
 
@@ -9457,22 +9567,484 @@ function forceFloraLiveViewsRefresh(){
 
 
 <script>
+(function(){
+ const host=document.getElementById('floraClubChartApp');
+ if(!host||host.shadowRoot)return;
+ const root=host.attachShadow({mode:'open'});
+ root.innerHTML="<style>\n\n:host{display:block;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",Arial,sans-serif;color:#243044;background:#f3f6fa;box-sizing:border-box}*{box-sizing:border-box}\nh1{font-size:22px;letter-spacing:.1px;margin:0 0 5px;font-weight:750;color:#17243a}.sub{font-size:11px;font-weight:400;color:#8993a4;margin:0 0 12px;line-height:1.45}\n.panel{background:#fff;border:1px solid #e4eaf2;border-radius:12px;padding:12px;margin-bottom:11px;box-shadow:0 3px 10px rgba(31,50,81,.045)}\n.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}\nbutton,select,.filelabel{font:inherit;font-size:12px;border:1px solid #d3dce8;border-radius:7px;padding:6px 9px;background:#fff;color:#344054;cursor:pointer;min-height:30px}\nbutton.primary,.filelabel{background:#315fc8;color:white;border-color:#315fc8}button:hover,.filelabel:hover{filter:brightness(.98)}input[type=file]{max-width:100%;min-width:0;font-size:11px;color:#667085}\n.hint{font-size:11px;font-weight:400;color:#8993a4;line-height:1.5;margin:7px 0 0}.status{font-size:12px;color:#176b45;margin-top:8px;white-space:pre-wrap;line-height:1.45}\n.controls{display:block}.series-list{display:flex;gap:5px;flex-wrap:wrap;max-height:115px;overflow:auto;padding:4px 1px 1px;align-content:flex-start}\n.series-btn{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:4px 7px;border-radius:15px;min-height:25px;white-space:normal;max-width:100%;line-height:1.2}\n.series-btn.active{background:#edf3ff;border-color:#a9c0f4;color:#214a9a}.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 7px}\n.chart-panel{scroll-margin-top:8px}.chart-brand{font-size:13px;font-weight:750;color:#17243a;letter-spacing:.1px;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid #edf1f6}.chart-head{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}#chartTitle{font-size:14px;line-height:1.3;font-weight:750;color:#243044;display:block}#chartSubtitle{font-size:10px;line-height:1.45;color:#a0a8b5;font-weight:400;margin-top:3px}\n.chartwrap{height:360px;min-height:300px;position:relative;width:100%}#downloadPng{white-space:nowrap;flex:0 0 auto;font-size:11px;padding:5px 7px;min-height:27px}\n#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#98a2b3;pointer-events:none;font-size:12px}\n.category-row{gap:5px}.category-row label{font-size:12px;white-space:nowrap}.category-row select{max-width:155px;flex:1;min-width:110px}.category-row button{padding-inline:7px;font-size:11px}\n.controls-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.controls-head b{font-size:12px}.small{font-size:10px;color:#8b95a5;line-height:1.4}\n.upload-map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.mini-section{min-width:0;padding:9px;background:#f8faff;border:1px solid #e8edf5;border-radius:9px}.mini-section h3{font-size:11px;margin:0 0 7px;font-weight:700;color:#44516a}.mini-section .row{gap:5px}.mini-section .filelabel{display:inline-flex;align-items:center;min-height:27px;padding:5px 7px;font-size:11px}.mini-section input[type=file]{width:100%;margin:5px 0 3px}.mini-section button{font-size:10px;min-height:26px;padding:4px 6px}\n#therapistMapping{display:block;width:100%;margin-top:5px;padding:7px;border:1px solid #dbe3ee;border-radius:7px;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;min-height:92px;background:white}\n#applyMappingBtn{margin-top:5px}.mapping-note{font-size:10px;color:#8b95a5;line-height:1.4;margin-top:5px}\n@media(max-width:420px){body{padding:9px}.panel{padding:9px}.upload-map{gap:7px}.chartwrap{height:320px}.chart-head{gap:5px}#chartTitle{font-size:13px}.category-row select{max-width:130px}}\n\n:host{width:100%;max-width:100%;}\n</style><h1>FloraClub 广告数据分析图</h1>\n<p class=\"sub\">上传与原始周报相同格式的 Excel，按分类切换折线系列；未选中的系列不会显示。</p>\n<section class=\"panel chart-panel\" id=\"chartPanel\">\n <div class=\"chart-brand\">FloraClub 广告数据分析图</div>\n <div class=\"chart-head\">\n  <div><b id=\"chartTitle\">每日数据趋势 · Machine设备分组</b><div id=\"chartSubtitle\">默认按 Machine 设备分组显示折线</div></div>\n  <div style=\"display:flex;gap:5px;flex-wrap:wrap\"><button id=\"downloadPng\">导出 PNG</button><button id=\"downloadGroup\">导出组图</button></div>\n </div>\n <div class=\"chartwrap\"><canvas id=\"chart\"></canvas><div id=\"empty\">请先上传 Excel 文件</div></div>\n</section>\n<section class=\"panel\">\n <div class=\"row\">\n  <label for=\"groupBy\">折线分类</label>\n  <select id=\"groupBy\">\n   <option value=\"Store\">Store（店铺）</option>\n   <option value=\"Machine\" selected>Machine设备分组</option>\n   <option value=\"Name\">Name（名称）</option>\n   <option value=\"Remark\">Remark（备注）</option>\n   <option value=\"AppVersion\">AppVersion（版本）</option>\n  </select>\n  <button id=\"allBtn\">全选</button><button id=\"noneBtn\">全不选</button>\n  <button id=\"topBtn\">只选前 6 项</button>\n </div>\n <p class=\"hint\">Machine 每次显示一组，线尾标注 Remark；按 Ctrl+, / Ctrl+. 切换系列，只更新图表内容，不改变当前显示位置。</p>\n <div class=\"controls\">\n  <div class=\"controls-head\"><b>可显示系列</b><span class=\"small\" id=\"seriesCount\">尚未载入数据</span></div>\n  <div class=\"series-list\" id=\"seriesList\"><span class=\"small\">上传文件后，这里会显示可切换的系列按钮。</span></div>\n </div>\n</section>\n<section class=\"panel\">\n <div class=\"upload-map\">\n  <div class=\"mini-section\">\n   <h3>数据文件</h3>\n   <label class=\"filelabel\" for=\"excelFile\">选择 Excel 文件</label>\n   <input id=\"excelFile\" type=\"file\" accept=\".xlsx,.xls,.xlsm\" multiple />\n   <button id=\"sampleBtn\">重置默认显示</button>\n   <button id=\"clearExcelBtn\" style=\"border-color:#e3a4a4;color:#b42318\">清除 Excel</button>\n   <div style=\"height:8px\"></div>\n   <label style=\"display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.4\"><input id=\"includeFloraOrders\" type=\"checkbox\" style=\"width:16px;height:16px;flex:0 0 auto\"> 在图表中叠加当前 Flora 控制台 JSON 订单数</label>\n  </div>\n  <div class=\"mini-section\">\n   <h3>Remark ↔ Flora 理疗师对照（JSON）</h3>\n   <textarea id=\"therapistMapping\" rows=\"7\" spellcheck=\"false\"></textarea>\n   <div class=\"row\" style=\"margin-top:5px\"><button id=\"applyMappingBtn\" class=\"primary\">应用 JSON</button><button id=\"importMappingBtn\">导入 JSON</button><button id=\"exportMappingBtn\">导出 JSON</button><input id=\"mappingJsonFile\" type=\"file\" accept=\".json,application/json\" style=\"display:none\"></div>\n   <div class=\"mapping-note\">JSON 格式为“Excel Remark 关键词 : Flora 标准理疗师名称”，例如 <code>\"ella\": \"adela\"</code>。人员变更时只需修改或导入这份 JSON；优先按对照表匹配，否则自动按完整英文名匹配，忽略大小写。中文可紧邻英文名；denise 不会误匹配 ni。每张图最多匹配一位理疗师。</div>\n  </div>\n </div>\n <div class=\"hint\">Excel 支持 .xlsx / .xls，可多选文件追加；已有数据时单文件上传可选择覆盖或追加。追加按 Store、Machine、Name、Remark、AppVersion 等维度合并。勾选后直接使用 Flora 控制台当前订单数据叠加订单数折线，无需另行上传 JSON。切换 Flora 控制台选项卡不会清除已载入的 Excel；只有手动点击“清除 Excel”才会清除。刷新页面后数据仍需重新上传；首次使用需联网加载 Excel 解析与图表组件。</div>\n <div id=\"status\" class=\"status\">请选择 Excel 文件开始。</div>\n</section>";
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
 
-// 将 line_chart_016 的完整页面作为独立隔离的子页面整合；订单数据通过 postMessage 传递。
-const integratedExcelChartHTML = "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<meta name=\"fl-chart-version\" content=\"line_chart_016-integrated\">\n<title>FloraClub 广告数据分析图</title>\n<script src=\"https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js\"><\/script>\n<script src=\"https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js\"><\/script>\n<script src=\"https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js\"><\/script>\n<style>\n:root{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",Arial,sans-serif;color:#243044;background:#f3f6fa}\n*{box-sizing:border-box}html{scroll-behavior:auto}body{margin:0 auto;padding:13px 14px 24px;width:100%;max-width:none}\nh1{font-size:22px;letter-spacing:.1px;margin:0 0 5px;font-weight:750;color:#17243a}.sub{font-size:11px;font-weight:400;color:#8993a4;margin:0 0 12px;line-height:1.45}\n.panel{background:#fff;border:1px solid #e4eaf2;border-radius:12px;padding:12px;margin-bottom:11px;box-shadow:0 3px 10px rgba(31,50,81,.045)}\n.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}\nbutton,select,.filelabel{font:inherit;font-size:12px;border:1px solid #d3dce8;border-radius:7px;padding:6px 9px;background:#fff;color:#344054;cursor:pointer;min-height:30px}\nbutton.primary,.filelabel{background:#315fc8;color:white;border-color:#315fc8}button:hover,.filelabel:hover{filter:brightness(.98)}input[type=file]{max-width:100%;min-width:0;font-size:11px;color:#667085}\n.hint{font-size:11px;font-weight:400;color:#8993a4;line-height:1.5;margin:7px 0 0}.status{font-size:12px;color:#176b45;margin-top:8px;white-space:pre-wrap;line-height:1.45}\n.controls{display:block}.series-list{display:flex;gap:5px;flex-wrap:wrap;max-height:115px;overflow:auto;padding:4px 1px 1px;align-content:flex-start}\n.series-btn{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:4px 7px;border-radius:15px;min-height:25px;white-space:normal;max-width:100%;line-height:1.2}\n.series-btn.active{background:#edf3ff;border-color:#a9c0f4;color:#214a9a}.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 7px}\n.chart-panel{scroll-margin-top:8px}.chart-brand{font-size:13px;font-weight:750;color:#17243a;letter-spacing:.1px;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid #edf1f6}.chart-head{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}#chartTitle{font-size:14px;line-height:1.3;font-weight:750;color:#243044;display:block}#chartSubtitle{font-size:10px;line-height:1.45;color:#a0a8b5;font-weight:400;margin-top:3px}\n.chartwrap{height:360px;min-height:300px;position:relative;width:100%}#downloadPng{white-space:nowrap;flex:0 0 auto;font-size:11px;padding:5px 7px;min-height:27px}\n#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#98a2b3;pointer-events:none;font-size:12px}\n.category-row{gap:5px}.category-row label{font-size:12px;white-space:nowrap}.category-row select{max-width:155px;flex:1;min-width:110px}.category-row button{padding-inline:7px;font-size:11px}\n.controls-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.controls-head b{font-size:12px}.small{font-size:10px;color:#8b95a5;line-height:1.4}\n.upload-map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.mini-section{min-width:0;padding:9px;background:#f8faff;border:1px solid #e8edf5;border-radius:9px}.mini-section h3{font-size:11px;margin:0 0 7px;font-weight:700;color:#44516a}.mini-section .row{gap:5px}.mini-section .filelabel{display:inline-flex;align-items:center;min-height:27px;padding:5px 7px;font-size:11px}.mini-section input[type=file]{width:100%;margin:5px 0 3px}.mini-section button{font-size:10px;min-height:26px;padding:4px 6px}\n#therapistMapping{display:block;width:100%;margin-top:5px;padding:7px;border:1px solid #dbe3ee;border-radius:7px;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;min-height:92px;background:white}\n#applyMappingBtn{margin-top:5px}.mapping-note{font-size:10px;color:#8b95a5;line-height:1.4;margin-top:5px}\n@media(max-width:420px){body{padding:9px}.panel{padding:9px}.upload-map{gap:7px}.chartwrap{height:320px}.chart-head{gap:5px}#chartTitle{font-size:13px}.category-row select{max-width:130px}}\n</style>\n</head>\n<body>\n<h1>FloraClub 广告数据分析图</h1>\n<p class=\"sub\">上传与原始周报相同格式的 Excel，按分类切换折线系列；未选中的系列不会显示。</p>\n<section class=\"panel chart-panel\" id=\"chartPanel\">\n <div class=\"chart-brand\">FloraClub 广告数据分析图</div>\n <div class=\"chart-head\">\n  <div><b id=\"chartTitle\">每日数据趋势 · Machine设备分组</b><div id=\"chartSubtitle\">默认按 Machine 设备分组显示折线</div></div>\n  <div style=\"display:flex;gap:5px;flex-wrap:wrap\"><button id=\"downloadPng\">导出 PNG</button><button id=\"downloadGroup\">导出组图</button></div>\n </div>\n <div class=\"chartwrap\"><canvas id=\"chart\"></canvas><div id=\"empty\">请先上传 Excel 文件</div></div>\n</section>\n<section class=\"panel\">\n <div class=\"row\">\n  <label for=\"groupBy\">折线分类</label>\n  <select id=\"groupBy\">\n   <option value=\"Store\">Store（校区）</option>\n   <option value=\"Machine\" selected>Machine设备分组</option>\n   <option value=\"Name\">Name（名称）</option>\n   <option value=\"Remark\">Remark（备注）</option>\n   <option value=\"AppVersion\">AppVersion（版本）</option>\n  </select>\n  <button id=\"allBtn\">全选</button><button id=\"noneBtn\">全不选</button>\n  <button id=\"topBtn\">只选前 6 项</button>\n </div>\n <p class=\"hint\">Machine 每次显示一组，线尾标注 Remark；按 Ctrl+, / Ctrl+. 切换系列，只更新图表内容，不改变当前显示位置。</p>\n <div class=\"controls\">\n  <div class=\"controls-head\"><b>可显示系列</b><span class=\"small\" id=\"seriesCount\">尚未载入数据</span></div>\n  <div class=\"series-list\" id=\"seriesList\"><span class=\"small\">上传文件后，这里会显示可切换的系列按钮。</span></div>\n </div>\n</section>\n<section class=\"panel\">\n <div class=\"upload-map\">\n  <div class=\"mini-section\">\n   <h3>数据文件</h3>\n   <label class=\"filelabel\" for=\"excelFile\">选择 Excel 文件</label>\n   <input id=\"excelFile\" type=\"file\" accept=\".xlsx,.xls,.xlsm\" multiple />\n   <button id=\"sampleBtn\">重置默认显示</button>\n   <button id=\"clearExcelBtn\" style=\"border-color:#e3a4a4;color:#b42318\">清除 Excel</button>\n   <div style=\"height:8px\"></div>\n   <label style=\"display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.4\"><input id=\"includeFloraOrders\" type=\"checkbox\" style=\"width:16px;height:16px;flex:0 0 auto\"> 在图表中叠加当前 Flora 控制台 JSON 订单数</label>\n  </div>\n  <div class=\"mini-section\">\n   <h3>Remark ↔ Flora 老师对照（JSON）</h3>\n   <textarea id=\"therapistMapping\" rows=\"7\" spellcheck=\"false\"></textarea>\n   <div class=\"row\" style=\"margin-top:5px\"><button id=\"applyMappingBtn\" class=\"primary\">应用 JSON</button><button id=\"importMappingBtn\">导入 JSON</button><button id=\"exportMappingBtn\">导出 JSON</button><input id=\"mappingJsonFile\" type=\"file\" accept=\".json,application/json\" style=\"display:none\"></div>\n   <div class=\"mapping-note\">JSON 格式为“Excel Remark 关键词 : Flora 标准老师名称”，例如 <code>\"ella\": \"adela\"</code>。人员变更时只需修改或导入这份 JSON；优先按对照表匹配，否则自动按完整英文名匹配，忽略大小写。中文可紧邻英文名；denise 不会误匹配 ni。每张图最多匹配一位老师。</div>\n  </div>\n </div>\n <div class=\"hint\">Excel 支持 .xlsx / .xls，可多选文件追加；已有数据时单文件上传可选择覆盖或追加。追加按 Store、Machine、Name、Remark、AppVersion 等维度合并。勾选后直接使用 Flora 控制台当前订单数据叠加订单数折线，无需另行上传 JSON。切换 Flora 控制台选项卡不会清除已载入的 Excel；只有手动点击“清除 Excel”才会清除。刷新页面后数据仍需重新上传；首次使用需联网加载 Excel 解析与图表组件。</div>\n <div id=\"status\" class=\"status\">请选择 Excel 文件开始。</div>\n</section>\n<script>\nconst $=id=>document.getElementById(id);\nlet rows=[], dates=[], chart=null, selected=new Set(), grouped=new Map(), pairMode=false, palette=[];\nlet floraOrdersByDateTherapist=new Map(), floraOrdersByDateStore=new Map(), floraTherapists=new Set(), floraJsonFiles=[];\nlet controllerOrders=[], includeFloraOrders=false;\nconst DEFAULT_THERAPIST_REMARK_MAP={\"ella\":\"adela\",\"gui\":\"adela\",\"apphia\":\"anna\",\"phoebe\":\"kitty\",\"oliver\":\"kitty\",\"delia\":\"ding\",\"hilda\":\"coka\",\"poppy\":\"truda\",\"maggie\":\"t\"};\nconst THERAPIST_REMARK_MAP_KEY='flora.remarkTherapistMap.v1';\nlet activeTherapistRemarkMap={...DEFAULT_THERAPIST_REMARK_MAP};\nfunction loadTherapistRemarkMap(){\n try{const saved=localStorage.getItem(THERAPIST_REMARK_MAP_KEY);if(saved){const parsed=JSON.parse(saved);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))return parsed;}}catch(e){}\n return {...DEFAULT_THERAPIST_REMARK_MAP};\n}\nfunction setTherapistRemarkMapText(value){$('therapistMapping').value=JSON.stringify(value,null,2);}\nfunction parseTherapistRemarkMap(){\n const parsed=JSON.parse($('therapistMapping').value||'{}');\n if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('JSON 顶层必须是对象，例如 {\"ella\":\"adela\"}。');\n const clean={};\n Object.entries(parsed).forEach(([from,to])=>{\n  const source=String(from??'').trim(),target=String(to??'').trim();\n  if(source&&target)clean[source]=target;\n });\n if(!Object.keys(clean).length)throw new Error('对照表不能为空，请至少保留一组关键词与标准姓名。');\n return clean;\n}\nfunction applyTherapistRemarkMap(showMessage=true){\n try{\n  const map=parseTherapistRemarkMap();\n  activeTherapistRemarkMap=map;\n  try{localStorage.setItem(THERAPIST_REMARK_MAP_KEY,JSON.stringify(map));}catch(e){}\n  if(rows.length)buildSeries();\n  if(showMessage)$('status').textContent=`已应用 JSON 对照表：${Object.keys(map).length} 组映射。`;\n  return true;\n }catch(err){$('status').textContent='JSON 对照表无效：'+(err.message||err);return false;}\n}\nactiveTherapistRemarkMap=loadTherapistRemarkMap();\nsetTherapistRemarkMapText(activeTherapistRemarkMap);\n\nconst colors=['#2563eb','#dc2626','#059669','#9333ea','#d97706','#0891b2','#db2777','#4f46e5','#65a30d','#ea580c','#0f766e','#7c3aed','#be123c','#0284c7','#a16207','#475569'];\nfunction colorFor(i){return colors[i%colors.length]}\nfunction isNumeric(v){return v!==null&&v!==undefined&&v!==''&&String(v).trim()!==''&&Number.isFinite(Number(v))}\nfunction cleanKey(v){return v===null||v===undefined||String(v).trim()===''?'（空白）':String(v).trim()}\nfunction validDataRow(r){\n const store=String(r.Store??'').trim();\n if(!store) return false;\n if(/小计|合计|说明/.test([store,r.Machine,r.Name].join(' '))) return false;\n return dates.some(d=>isNumeric(r[d]));\n}\nfunction parseWorkbook(wb, mode='overwrite'){\n const sheet=wb.Sheets[wb.SheetNames[0]];\n const data=XLSX.utils.sheet_to_json(sheet,{defval:null,raw:true});\n if(!data.length) throw new Error('第一张工作表没有可读取的数据。');\n const keys=Object.keys(data[0]);\n const incomingDates=keys.filter(k=>/^\\d{1,2}月\\d{1,2}日$/.test(String(k).trim()));\n const isoDates=keys.filter(k=>/^\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}$/.test(String(k).trim()));\n const englishDates=keys.filter(k=>/^(?:\\d{1,2}\\s+[A-Za-z]{3,9}|[A-Za-z]{3,9}\\s+\\d{1,2})$/.test(String(k).trim()) && !/^(?:7-day sum|weekly distinct)$/i.test(String(k).trim()));\n const fileDates=incomingDates.length?incomingDates:(isoDates.length?isoDates:englishDates);\n if(!fileDates.length) throw new Error('没有识别到日期列。支持“10月5日”、“2026-10-05”或“19 Oct”格式的日期表头。');\n const nonDateKeys=keys.filter(k=>!fileDates.includes(k));\n const incomingRows=data.filter(r=>{\n  const store=String(r.Store??'').trim();\n  if(!store) return false;\n  if(/小计|合计|说明/.test([store,r.Machine,r.Name].join(' '))) return false;\n  return fileDates.some(d=>isNumeric(r[d]));\n });\n if(!incomingRows.length) throw new Error('识别到日期列，但没有包含数字数据的明细行。');\n\n if(mode==='overwrite' || !rows.length){\n  rows=incomingRows.map(r=>({...r}));\n  dates=[...fileDates];\n } else {\n  const allDates=new Set([...dates,...fileDates]);\n  const dateSortValue=d=>{\n   let m=String(d).match(/^(\\d{1,2})月(\\d{1,2})日$/);\n   if(m)return Number(m[1])*100+Number(m[2]);\n   m=String(d).match(/^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})$/);\n   if(m)return Number(m[1])*10000+Number(m[2])*100+Number(m[3]);\n   m=String(d).trim().match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})$/)||String(d).trim().match(/^([A-Za-z]{3,9})\\s+(\\d{1,2})$/);\n   if(m){const day=/^\\d+$/.test(m[1])?Number(m[1]):Number(m[2]),mon=(/^\\d+$/.test(m[1])?m[2]:m[1]).slice(0,3).toLowerCase();const months={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};if(months[mon])return months[mon]*100+day;}\n   return Number.MAX_SAFE_INTEGER;\n  };\n  dates=[...allDates].sort((a,b)=>dateSortValue(a)-dateSortValue(b)||String(a).localeCompare(String(b),'zh',{numeric:true}));\n  const dimensions=[...new Set([...Object.keys(rows[0]||{}),...nonDateKeys])].filter(k=>!dates.includes(k));\n  const makeId=r=>dimensions.map(k=>`${k}:${String(r[k]??'').trim()}`).join('|');\n  const map=new Map(rows.map((r,i)=>[makeId(r),i]));\n  incomingRows.forEach(incoming=>{\n   const id=makeId(incoming);\n   let targetIndex=map.get(id);\n   if(targetIndex===undefined){\n    const fresh={};\n    dimensions.forEach(k=>fresh[k]=incoming[k]??null);\n    dates.forEach(d=>fresh[d]=null);\n    rows.push(fresh);targetIndex=rows.length-1;map.set(id,targetIndex);\n   }\n   const target=rows[targetIndex];\n   dimensions.forEach(k=>{if((target[k]===null||target[k]===undefined||target[k]==='')&&incoming[k]!==undefined)target[k]=incoming[k];});\n   fileDates.forEach(d=>{\n    const v=incoming[d];\n    if(v!==null&&v!==undefined&&String(v).trim()!=='')target[d]=v;\n   });\n  });\n  rows.forEach(r=>dates.forEach(d=>{if(r[d]===undefined)r[d]=null;}));\n }\n selected.clear();\n buildSeries();\n $('empty').style.display='none';\n $('status').textContent=`载入成功：${wb.SheetNames[0]} · 当前共 ${rows.length} 条记录 · ${dates.length} 个日期。${mode==='append'?'（已追加/合并数据）':'（已覆盖旧数据）'}`;\n}\nfunction buildSeries(){\n const field=$('groupBy').value;\n pairMode=field==='Machine';\n grouped=new Map();\n if(pairMode){\n  // One machine button; its lines are the distinct Remark values for that machine.\n  rows.forEach(r=>{\n   const machine=cleanKey(r.Machine), remark=cleanKey(r.Remark);\n   const key=machine;\n   if(!grouped.has(key))grouped.set(key,{});\n   const pair=grouped.get(key);\n   if(!pair[remark])pair[remark]=dates.map(()=>null);\n   dates.forEach((d,i)=>{if(isNumeric(r[d]))pair[remark][i]=(pair[remark][i]===null?0:pair[remark][i])+Number(r[d]);});\n  });\n }else{\n  rows.forEach(r=>{\n   const key=cleanKey(r[field]);\n   if(!grouped.has(key))grouped.set(key,dates.map(()=>null));\n   const arr=grouped.get(key);\n   dates.forEach((d,i)=>{if(isNumeric(r[d]))arr[i]=(arr[i]===null?0:arr[i])+Number(r[d]);});\n  });\n }\n const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));\n if(pairMode){selected=new Set(keys.length?[keys[0]]:[]);}\n else if(!selected.size || !keys.some(k=>selected.has(k))){selected=new Set(field==='Store'?keys:keys.slice(0,6));}\n else {selected=new Set([...selected].filter(k=>grouped.has(k)));if(!selected.size)selected=new Set(field==='Store'?keys:keys.slice(0,6));}\n renderSeriesButtons(keys); renderChart();\n}\nfunction renderSeriesButtons(keys){\n const box=$('seriesList');box.innerHTML='';\n keys.forEach((key,i)=>{\n  const b=document.createElement('button');b.className='series-btn'+(selected.has(key)?' active':'');\n  if(pairMode){\n   const remarks=Object.keys(grouped.get(key)||{}).sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));\n   const swatches=remarks.slice(0,2).map((name,j)=>`<span class=\"dot\" style=\"background:${pairColor(i,j)}\"></span>`).join('');\n   b.innerHTML=swatches+'<span></span>';b.lastElementChild.textContent=key;\n   b.title=`点击切换 ${key}；包含 Remark：${remarks.join(' / ')}`;\n  }else{b.innerHTML=`<span class=\"dot\" style=\"background:${colorFor(i)}\"></span><span></span>`;b.lastElementChild.textContent=key;}\n  b.onclick=()=>{if(pairMode){selected=new Set([key]);}else{selected.has(key)?selected.delete(key):selected.add(key);}renderSeriesButtons(keys);renderChart();};box.appendChild(b);\n });\n $('seriesCount').textContent=pairMode?`${selected.size ? 1 : 0} / ${keys.length} 个机器分组已显示（一次显示一组；Ctrl+, 上一组，Ctrl+. 下一组）`:`${selected.size} / ${keys.length} 条折线已显示`;\n}\nfunction pairColor(groupIndex,lineIndex){\n const pairPalettes=[['#2563eb','#f97316'],['#059669','#db2777'],['#7c3aed','#ca8a04'],['#0891b2','#e11d48'],['#4f46e5','#65a30d'],['#0f766e','#c026d3'],['#1d4ed8','#b45309'],['#047857','#be123c']];\n return pairPalettes[groupIndex%pairPalettes.length][lineIndex%2] || colorFor(groupIndex+lineIndex);\n}\nconst endpointLabels={id:'endpointLabels',afterDatasetsDraw(c){\n const ctx=c.ctx;ctx.save();ctx.font='500 10px -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif';\n c.data.datasets.forEach((ds,di)=>{\n  if(!c.isDatasetVisible(di))return;\n  const meta=c.getDatasetMeta(di);let idx=-1;\n  for(let j=ds.data.length-1;j>=0;j--){const v=ds.data[j];if(v!==null&&v!==undefined&&Number.isFinite(Number(v))){idx=j;break;}}\n  if(idx<0||!meta.data[idx])return;\n  const pt=meta.data[idx], label=ds.endLabel||ds.label;const text=String(label);\n  ctx.fillStyle=ds.borderColor;ctx.textAlign='left';ctx.textBaseline='middle';\n  let x=pt.x+7,y=pt.y;\n  const area=c.chartArea;y=Math.max(area.top+8,Math.min(area.bottom-8,y));\n  if(x+ctx.measureText(text).width>area.right+70)x=pt.x-ctx.measureText(text).width-7;\n  ctx.fillText(text,x,y);\n });ctx.restore();\n}};\n\nfunction normalizeName(v){return String(v??'').trim().replace(/\\s+/g,'').toLocaleLowerCase();}\nfunction parseJsonDate(v){\n const raw=v===null||v===undefined?'':String(v).trim();if(!raw)return null;\n let m=raw.match(/^(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})日?(?:[T\\s].*)?$/);\n if(m)return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;\n m=raw.match(/^(\\d{1,2})月(\\d{1,2})日$/);\n if(m)return `${new Date().getFullYear()}-${String(m[1]).padStart(2,'0')}-${String(m[2]).padStart(2,'0')}`;\n m=raw.match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})$/)||raw.match(/^([A-Za-z]{3,9})\\s+(\\d{1,2})$/);\n if(m){const day=/^\\d+$/.test(m[1])?Number(m[1]):Number(m[2]),mon=(/^\\d+$/.test(m[1])?m[2]:m[1]).slice(0,3).toLowerCase();const months={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};if(months[mon])return `${new Date().getFullYear()}-${String(months[mon]).padStart(2,'0')}-${String(day).padStart(2,'0')}`;}\n if(/^\\d{10,13}$/.test(raw)){const n=Number(raw),d=new Date(raw.length===13?n:n*1000);if(!Number.isNaN(d.getTime()))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}\n return null;\n}\nfunction dateKeyVariants(dateLabel){\n let m=String(dateLabel).match(/^(\\d{1,2})月(\\d{1,2})日$/);\n if(m)return [`${new Date().getFullYear()}-${String(m[1]).padStart(2,'0')}-${String(m[2]).padStart(2,'0')}`,`${Number(m[1])}月${Number(m[2])}日`];\n m=String(dateLabel).match(/^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})$/);\n if(m)return [`${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`,`${Number(m[2])}月${Number(m[3])}日`];\n m=String(dateLabel).trim().match(/^(\\d{1,2})\\s+([A-Za-z]{3,9})$/)||String(dateLabel).trim().match(/^([A-Za-z]{3,9})\\s+(\\d{1,2})$/);\n if(m){const day=/^\\d+$/.test(m[1])?Number(m[1]):Number(m[2]),mon=(/^\\d+$/.test(m[1])?m[2]:m[1]).slice(0,3).toLowerCase();const months={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};if(months[mon])return [`${new Date().getFullYear()}-${String(months[mon]).padStart(2,'0')}-${String(day).padStart(2,'0')}`,`${day} ${m[1]===String(day)?m[2]:m[1]}`];}\n return [dateLabel];\n}\nfunction findRecordsDeep(root){\n const found=[],seen=new WeakSet();\n const dateKeys=['date','orderDate','serviceDate','workDate','day','日期','订单日期','服务日期','日期时间','createdAt','created_at','timestamp','time'];\n const therapistKeys=['therapist','therapistName','therapist_name','staff','staffName','staff_name','masseur','masseurName','provider','worker','sales','salesname','salesName','老师','老师名称','技师','技师名称','员工','员工姓名'];\n const storeCodeKeys=['shopCode','storeCode','store','Store','校区编号','门校区编号']; const storeNameKeys=['shopName','storeName','门校区','校区名称'];\n const orderMarkers=['salesname','orderId','order_id','orderNo','orderNumber','订单号','salesName','price','duration','服务项目','customer','客户','guest','id'];\n function walk(node,inheritedDate=null){\n  if(!node||typeof node!=='object'||seen.has(node))return;seen.add(node);\n  if(Array.isArray(node)){node.forEach(v=>walk(v,inheritedDate));return;}\n  const entries=Object.entries(node);\n  const lookup=aliases=>{for(const [k,v] of entries)if(aliases.includes(k)&&v!==null&&v!==undefined&&String(v).trim()!=='')return v;return null;};\n  const date=parseJsonDate(lookup(dateKeys))||inheritedDate;\n  const therapist=lookup(therapistKeys);\n  const storeCode=lookup(storeCodeKeys); const storeName=lookup(storeNameKeys);\n  const hasOrderMarker=entries.some(([k,v])=>orderMarkers.includes(k)&&v!==null&&v!==undefined&&String(v).trim()!=='');\n  const hasNested=entries.some(([,v])=>v&&typeof v==='object');\n  if(date&&therapist&&(hasOrderMarker||(!hasNested&&entries.length>=2)))found.push({date,therapist:String(therapist).trim(),storeCode:storeCode==null?'':String(storeCode).trim(),storeName:storeName==null?'':String(storeName).trim()});\n  for(const [k,v] of entries){if(v&&typeof v==='object')walk(v,parseJsonDate(k)||date);}\n }\n walk(root,null);return found;\n}\nfunction getTherapistMapping(){\n const map=new Map();\n Object.entries(activeTherapistRemarkMap||{}).forEach(([from,to])=>{const key=normalizeName(from);if(key&&normalizeName(to))map.set(key,String(to).trim());});\n return map;\n}\nfunction hasEnglishNameInText(text, name){\n // 英文名必须是完整英文词：左/右不能紧邻英文字母；中文或标点可以紧邻。\n // 因此“denise”不会命中“ni”，但“ni妮”“你好nI哎呀”会命中“ni”。\n const needle=String(name??'').trim();if(!needle)return false;\n const escaped=needle.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&');\n const pattern=new RegExp('(^|[^a-z])'+escaped+'(?=$|[^a-z])','i');\n return pattern.test(String(text??''));\n}\nfunction mappedTherapistNamesForRows(groupRows){\n // 每张图最多选一个 JSON 老师：优先使用对照表；无对照命中时再做自动完整英文名匹配。\n const map=getTherapistMapping();\n const haystacks=groupRows.flatMap(r=>Object.entries(r).map(([k,v])=>`${k} ${v??''}`)).filter(Boolean);\n const mappingHits=[];\n for(const [source,target] of map){\n  if(!normalizeName(source)||!normalizeName(target))continue;\n  if(haystacks.some(value=>hasEnglishNameInText(value,source)))mappingHits.push({source,target:String(target).trim(),length:source.length});\n }\n if(mappingHits.length){mappingHits.sort((a,b)=>b.length-a.length);return [mappingHits[0].target];}\n const autoHits=[];\n for(const therapist of floraTherapists){if(haystacks.some(value=>hasEnglishNameInText(value,therapist)))autoHits.push(String(therapist).trim());}\n if(!autoHits.length)return [];\n autoHits.sort((a,b)=>b.length-a.length);return [autoHits[0]];\n}\nfunction mappedTherapistNamesForMachine(machineName, remarks){\n return mappedTherapistNamesForRows(rows.filter(r=>normalizeName(r.Machine)===normalizeName(machineName)));\n}\nfunction getStoreOrderCount(dateLabel,storeKey){\n const variants=dateKeyVariants(dateLabel),target=normalizeStoreKey(storeKey);let total=0,storeExists=false;\n for(const [key,count] of floraOrdersByDateStore){const [date,store]=key.split('|||');if(normalizeStoreKey(store)===target){storeExists=true;if(variants.includes(date))total+=count;}}\n return storeExists?total:null;\n}\nfunction normalizeStoreKey(v){return String(v??'').trim().toLocaleLowerCase().replace(/号校区$/,'').replace(/校区$/,'').replace(/^0+(?=\\d)/,'');}\nfunction addGenericOrderCountDataset(groupKey,groupRows){\n if(!floraOrdersByDateTherapist.size)return null;\n const matchedNames=mappedTherapistNamesForRows(groupRows).filter(name=>floraTherapists.has(name)||[...floraTherapists].some(n=>normalizeName(n)===normalizeName(name)));\n if(!matchedNames.length)return null;\n const name=matchedNames[0],values=dates.map(d=>getOrderCount(d,[name]));\n return {label:`${name}订单数`,endLabel:`${name}订单数`,data:values,borderColor:'#65758b',backgroundColor:'#65758b',borderWidth:1.8,borderDash:[5,4],pointRadius:2,pointHoverRadius:4,tension:.2,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey};\n}\nfunction addStoreOrderCountDataset(storeKey){\n if(!floraOrdersByDateStore.size)return null;\n const values=dates.map(d=>getStoreOrderCount(d,storeKey));\n return {label:`${storeKey}校区订单总数`,endLabel:'当日订单总数',data:values,borderColor:'#65758b',backgroundColor:'#65758b',borderWidth:1.8,borderDash:[5,4],pointRadius:2,pointHoverRadius:4,tension:.2,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey:storeKey};\n}\n\nfunction getOrderCount(dateLabel,therapistNames){\n const variants=dateKeyVariants(dateLabel),targets=new Set(therapistNames.map(normalizeName).filter(Boolean));if(!targets.size)return null;\n let total=0,matched=false;\n for(const [key,count] of floraOrdersByDateTherapist){const [date,therapist]=key.split('|||');if(variants.includes(date)&&targets.has(therapist)){total+=count;matched=true;}}\n return matched?total:0;\n}\nfunction machineTherapistName(machine){\n // Machine 名称可能是“Adela贵”这类设备名；仅取开头的英文/数字名称作为备用匹配名。\n const m=String(machine??'').trim().match(/^([a-z][a-z0-9._-]*)/i);\n return m?m[1].trim():'';\n}\nfunction addOrderCountDataset(groupKey,machineIndex,remarks){\n if(!floraOrdersByDateTherapist.size)return null;\n const mappedNames=mappedTherapistNamesForMachine(groupKey,remarks);\n const available=new Set([...floraTherapists].map(normalizeName));\n const matchedNames=mappedNames.filter(name=>available.has(normalizeName(name)));\n if(!matchedNames.length)return null;\n const values=dates.map(d=>getOrderCount(d,matchedNames));\n const displayName=matchedNames.length===1?matchedNames[0]:matchedNames.join('、');\n const orderLabel=`${displayName}订单数`;\n return {label:orderLabel,endLabel:orderLabel,data:values,borderColor:'#111827',backgroundColor:'#111827',borderWidth:2.5,borderDash:[7,4],pointRadius:3,pointHoverRadius:5,tension:.22,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey};\n}\n\nfunction renderChart(){\n const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));let sets=[];\n if(pairMode){keys.filter(k=>selected.has(k)).forEach(k=>{\n  const remarks=Object.keys(grouped.get(k)||{}).sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));\n  remarks.forEach((remark,i)=>sets.push({label:remark,groupKey:k,endLabel:remark,data:grouped.get(k)[remark],borderColor:pairColor(keys.indexOf(k),i),backgroundColor:pairColor(keys.indexOf(k),i),borderWidth:2.4,pointRadius:2.4,pointHoverRadius:4,tension:.22,spanGaps:false}));\n  const orderSet=includeFloraOrders?addOrderCountDatasetForMachine(k,remarks):null;if(orderSet)sets.push(orderSet);\n });}\n else {\n  const selectedKeys=keys.filter(k=>selected.has(k));\n  selectedKeys.forEach(k=>sets.push({label:k,endLabel:k,data:grouped.get(k),borderColor:colorFor(keys.indexOf(k)),backgroundColor:colorFor(keys.indexOf(k)),borderWidth:2,pointRadius:2.2,pointHoverRadius:4,tension:.22,spanGaps:false}));\n  // 单条广告系列时才叠加订单线；Store 取 JSON 中该校区每日总订单数，其他分类按该系列相关行匹配老师。\n  if(includeFloraOrders && selectedKeys.length===1){\n   const key=selectedKeys[0];\n   if($('groupBy').value==='Store'){\n    const storeSet=addStoreOrderCountDataset(key);if(storeSet)sets.push(storeSet);\n   }else{\n    const groupRows=rows.filter(r=>cleanKey(r[$('groupBy').value])===key);\n    const orderSet=addGenericOrderCountDataset(key,groupRows);if(orderSet)sets.push(orderSet);\n   }\n  }\n }\n if(chart)chart.destroy();\n chart=new Chart($('chart'),{type:'line',data:{labels:dates,datasets:sets},plugins:[endpointLabels],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{right:78,top:3}},interaction:{mode:'index',intersect:false},elements:{line:{capBezierPoints:true},point:{hitRadius:7}},plugins:{legend:{display:true,position:'bottom',labels:{color:'#9aa4b3',font:{size:10,weight:'400'},usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:9,generateLabels(c){return Chart.defaults.plugins.legend.labels.generateLabels(c).map(item=>{const ds=c.data.datasets[item.datasetIndex];item.text=ds.label;return item;});}},onClick(e,item,legend){if(!pairMode){Chart.defaults.plugins.legend.onClick(e,item,legend);return;}const clicked=legend.chart.data.datasets[item.datasetIndex];if(clicked?.isOrderCount){const i=item.datasetIndex;legend.chart.setDatasetVisibility(i,!legend.chart.isDatasetVisible(i));legend.chart.update();return;}const key=clicked?.groupKey;if(!key)return;const matching=[];legend.chart.data.datasets.forEach((ds,i)=>{if(ds.groupKey===key&&!ds.isOrderCount)matching.push(i);});const shouldShow=matching.some(i=>!legend.chart.isDatasetVisible(i));matching.forEach(i=>legend.chart.setDatasetVisibility(i,shouldShow));legend.chart.update();}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y===null?'无数据':c.parsed.y}`}}},scales:{x:{ticks:{color:'#929cad',font:{size:10},maxRotation:0,autoSkip:true},title:{display:false},grid:{color:'#edf1f6'}},y:{beginAtZero:true,title:{display:false},ticks:{precision:0,color:'#929cad',font:{size:10}},grid:{color:'#edf1f6'}},yOrders:{type:'linear',display:sets.some(ds=>ds.isOrderCount),position:'right',beginAtZero:true,title:{display:false},ticks:{precision:0,color:'#929cad',font:{size:10}},grid:{drawOnChartArea:false}}}}});\n const categoryTitle=pairMode?'Machine设备分组':$('groupBy').selectedOptions[0].text;\n const seriesTitle=pairMode?keys.filter(k=>selected.has(k)).join('、'):sets.filter(ds=>!ds.isOrderCount).map(ds=>ds.label).join('、');\n $('chartTitle').textContent=`每日数据趋势 · ${categoryTitle}${seriesTitle?' · '+seriesTitle:''}`;\n $('chartSubtitle').textContent=`底部图例对应每一条不同颜色的折线 · ${dates[0]} 至 ${dates[dates.length-1]}`;\n $('empty').style.display=sets.length?'none':'flex';if(!sets.length)$('empty').textContent='没有选中任何系列，请点击下方系列按钮。';\n}\nfunction addOrderCountDatasetForMachine(groupKey,remarks){\n if(!floraOrdersByDateTherapist.size)return null;\n const mappedNames=mappedTherapistNamesForMachine(groupKey,remarks);\n const matchedNames=mappedNames.filter(name=>[...floraTherapists].some(n=>normalizeName(n)===normalizeName(name)));\n if(!matchedNames.length)return null;\n const name=matchedNames[0],values=dates.map(d=>getOrderCount(d,[name]));\n return {label:`${name}订单数`,endLabel:`${name}订单数`,data:values,borderColor:'#65758b',backgroundColor:'#65758b',borderWidth:1.8,borderDash:[5,4],pointRadius:2,pointHoverRadius:4,tension:.2,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey};\n}\n$('excelFile').addEventListener('change',async e=>{\n const files=[...e.target.files];if(!files.length)return;\n let mode=files.length>1?'append':'overwrite';\n if(rows.length&&files.length===1){\n  const choice=await new Promise(resolve=>{\n   const modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;background:#10182888;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px';\n   modal.innerHTML='<div style=\"background:white;border-radius:14px;padding:24px;max-width:420px;width:100%;box-shadow:0 10px 40px #0003\"><h3 style=\"margin-top:0\">如何处理上传的数据？</h3><p style=\"color:#667085\">请选择覆盖现有数据，或追加日期数据。</p><div style=\"display:flex;gap:12px;justify-content:flex-end\"><button data-choice=\"cancel\">取消</button><button data-choice=\"overwrite\" style=\"background:#dc2626;color:white;border-color:#dc2626\">覆盖</button><button data-choice=\"append\" style=\"background:#2457d6;color:white;border-color:#2457d6\">追加</button></div></div>';\n   modal.addEventListener('click',ev=>{const c=ev.target.dataset.choice;if(c){modal.remove();resolve(c);}});document.body.appendChild(modal);\n  });\n  if(choice==='cancel'){$('status').textContent='已取消上传，现有图表数据保持不变。';e.target.value='';return;}mode=choice;\n }\n try{\n  $('status').textContent=`正在读取 ${files.length} 个 Excel 文件…`;\n  if(mode==='overwrite'){rows=[];dates=[];selected.clear();}\n  for(let i=0;i<files.length;i++){\n   $('status').textContent=`正在读取第 ${i+1}/${files.length} 个文件：${files[i].name}`;\n   const wb=XLSX.read(await files[i].arrayBuffer(),{type:'array'});parseWorkbook(wb,mode==='overwrite'&&i===0?'overwrite':'append');\n  }\n  $('status').textContent=`上传完成：处理 ${files.length} 个文件；当前共 ${rows.length} 条记录、${dates.length} 个日期。${mode==='append'?'（追加/合并）':'（覆盖）'}`;\n }catch(err){$('status').textContent='读取失败：'+(err.message||err);$('empty').style.display=rows.length?'none':'flex';$('empty').textContent='无法读取该文件';}\n e.target.value='';\n});\n\nfunction clearFloraOrderMaps(){floraOrdersByDateTherapist.clear();floraOrdersByDateStore.clear();floraTherapists.clear();floraJsonFiles=[];}\nfunction setControllerOrders(incoming){\n controllerOrders=Array.isArray(incoming)?incoming:[];\n clearFloraOrderMaps();\n if(includeFloraOrders)populateFloraOrderMaps();\n if(rows.length)buildSeries();\n}\nfunction populateFloraOrderMaps(){\n clearFloraOrderMaps();\n controllerOrders.forEach(o=>{\n  if(!o||o.status==='canceled'||/book/i.test(String(o.sales||'')))return;\n  const date=parseJsonDate(o.date); const therapist=String(o.sales||'').replace(/book/ig,'').trim();\n  if(!date||!therapist)return;\n  const key=`${date}|||${normalizeName(therapist)}`;\n  floraOrdersByDateTherapist.set(key,(floraOrdersByDateTherapist.get(key)||0)+1);floraTherapists.add(therapist);\n  const store=o.shopCode||o.shopName||'';\n  if(store){const skey=`${date}|||${String(store).trim()}`;floraOrdersByDateStore.set(skey,(floraOrdersByDateStore.get(skey)||0)+1);}\n });\n}\n$('includeFloraOrders').addEventListener('change',e=>{\n includeFloraOrders=!!e.target.checked;\n if(includeFloraOrders)populateFloraOrderMaps();else clearFloraOrderMaps();\n if(rows.length)buildSeries();\n $('status').textContent=includeFloraOrders?'已启用当前 Flora 控制台订单数据叠加（排除预约与已取消订单）。':'已关闭 Flora 控制台订单数折线。';\n});\nwindow.addEventListener('message',e=>{\n const d=e.data||{};\n if(d.type==='flora-console-orders'){setControllerOrders(d.orders);}\n if(d.type==='flora-chart-clear-excel'){clearExcelData(false);}\n});\nfunction clearExcelData(ask=true){\n if(!rows.length){$('excelFile').value='';if(ask)$('status').textContent='当前没有已载入的 Excel 数据。';return;}\n if(ask){const ok=confirm('确定清除当前所有 Excel 数据和图表吗？当前 Flora 控制台订单数据不会被删除。');if(!ok)return;}\n rows=[];dates=[];selected.clear();grouped.clear();pairMode=$('groupBy').value==='Machine';\n $('excelFile').value='';\n if(chart){chart.destroy();chart=null;}\n $('seriesList').innerHTML='<span class=\"small\">上传文件后，这里会显示可切换的系列按钮。</span>';\n $('seriesCount').textContent='尚未载入数据';\n $('chartTitle').textContent=pairMode?'每日数据趋势 · Machine设备分组':`每日数据趋势 · ${$('groupBy').selectedOptions[0].text}`;\n $('chartSubtitle').textContent='等待上传 Excel 文件';\n $('empty').textContent='请先上传 Excel 文件';$('empty').style.display='flex';\n $('status').textContent='已清除 Excel 数据与图表；Flora 控制台订单数据保留。';\n}\n$('clearExcelBtn').onclick=()=>clearExcelData(true);\n$('applyMappingBtn').onclick=()=>applyTherapistRemarkMap(true);\n$('importMappingBtn').onclick=()=>$('mappingJsonFile').click();\n$('mappingJsonFile').addEventListener('change',async e=>{\n const file=e.target.files?.[0];if(!file)return;\n try{const text=await file.text();const parsed=JSON.parse(text);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('JSON 顶层必须是对象。');\n  setTherapistRemarkMapText(parsed);if(!applyTherapistRemarkMap(false))throw new Error($('status').textContent);\n  $('status').textContent=`已导入并应用 ${Object.keys(parseTherapistRemarkMap()).length} 组 Remark ↔ Flora 对照。`;\n }catch(err){$('status').textContent='导入失败：'+(err.message||err);}finally{e.target.value='';}\n});\n$('exportMappingBtn').onclick=()=>{\n try{const map=parseTherapistRemarkMap();const blob=new Blob([JSON.stringify(map,null,2)+'\\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='FloraRemarkTherapistMap.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);$('status').textContent=`已导出 ${Object.keys(map).length} 组对照表 JSON。`;\n }catch(err){$('status').textContent='导出失败：'+(err.message||err);}\n};\n\n$('groupBy').addEventListener('change',()=>{if(rows.length){selected.clear();buildSeries();}});\n$('allBtn').onclick=()=>{const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));selected=pairMode?new Set(keys.length?[keys[0]]:[]):new Set(keys);renderSeriesButtons(keys);renderChart();};\n$('noneBtn').onclick=()=>{selected.clear();renderSeriesButtons([...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true})));renderChart();};\n$('topBtn').onclick=()=>{const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));selected=new Set(keys.slice(0,pairMode?1:6));renderSeriesButtons(keys);renderChart();};\n$('downloadPng').onclick=()=>{if(!chart)return;const a=document.createElement('a');a.href=chart.toBase64Image();a.download='excel-trend.png';a.click();};\nasync function exportAllSeries(){\n if(!rows.length||!grouped.size){$('status').textContent='请先载入 Excel 数据。';return;}\n if(!window.JSZip){$('status').textContent='组图导出组件加载失败，请检查网络后重试。';return;}\n const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));\n const items=[];\n for(let ki=0;ki<keys.length;ki++){\n  const key=keys[ki];let datasets=[];\n  if(pairMode){\n   const remarks=Object.keys(grouped.get(key)||{}).sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));\n   remarks.forEach((remark,i)=>datasets.push({label:remark,data:grouped.get(key)[remark].slice(),borderColor:pairColor(ki,i),backgroundColor:pairColor(ki,i),borderWidth:2.2,pointRadius:2.2,pointHoverRadius:4,tension:.22,spanGaps:false}));\n   const orderSet=includeFloraOrders?addOrderCountDatasetForMachine(key,remarks):null;if(orderSet)datasets.push({...orderSet});\n  }else{\n   datasets.push({label:key,data:grouped.get(key).slice(),borderColor:colorFor(ki),backgroundColor:colorFor(ki),borderWidth:2,pointRadius:2.2,pointHoverRadius:4,tension:.22,spanGaps:false});\n  }\n  if(!datasets.length)continue;\n  const canvas=document.createElement('canvas');canvas.width=1500;canvas.height=520;\n  const title=pairMode?`每日数据趋势 · Machine设备分组 · ${key}`:`每日数据趋势 · ${$('groupBy').selectedOptions[0].text} · ${key}`;\n  const temp=new Chart(canvas,{type:'line',data:{labels:dates,datasets},plugins:[endpointLabels],options:{responsive:false,animation:false,maintainAspectRatio:false,layout:{padding:{top:42,right:85,bottom:12,left:16}},interaction:{mode:'index',intersect:false},plugins:{title:{display:true,text:title,color:'#243044',font:{size:20,weight:'bold'},padding:{bottom:18}},legend:{display:true,position:'bottom',labels:{color:'#657084',font:{size:13},usePointStyle:true,padding:16}},tooltip:{enabled:false}},scales:{x:{ticks:{color:'#667085',font:{size:11},maxRotation:0,autoSkip:true},grid:{color:'#edf1f6'}},y:{beginAtZero:true,ticks:{precision:0,color:'#667085'},grid:{color:'#edf1f6'}},yOrders:{type:'linear',display:datasets.some(ds=>ds.isOrderCount),position:'right',beginAtZero:true,grid:{drawOnChartArea:false}}}}});\n  temp.update('none');const data=canvas.toDataURL('image/png');temp.destroy();items.push({name:`${String(ki+1).padStart(2,'0')}_${key.replace(/[\\\\/:*?\"<>|]/g,'_')}.png`,data});\n }\n if(!items.length){$('status').textContent='当前分类没有可导出的系列。';return;}\n const zip=new JSZip();items.forEach(it=>zip.file(it.name,it.data.split(',')[1],{base64:true}));\n // Compose all series as a single large PNG with one independent coordinate system per series.\n const combined=document.createElement('canvas');combined.width=1500;combined.height=items.length*520;\n const ctx=combined.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,combined.width,combined.height);\n for(let i=0;i<items.length;i++){\n  const img=new Image();img.src=items[i].data;await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;});ctx.drawImage(img,0,i*520,1500,520);\n }\n const combinedData=combined.toDataURL('image/png');zip.file('全部系列_独立坐标系合并图.png',combinedData.split(',')[1],{base64:true});\n $('status').textContent=`正在打包 ${items.length} 张系列图及合并大图…`;\n const blob=await zip.generateAsync({type:'blob'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='FloraClub_系列组图.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);\n $('status').textContent=`组图导出完成：${items.length} 张独立 PNG，另含一张全部系列合并图。`;\n}\n$('downloadGroup').onclick=()=>exportAllSeries().catch(err=>{$('status').textContent='组图导出失败：'+(err.message||err);});\nfunction reportHeight(){parent.postMessage({type:'flora-chart-height',height:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)},'*');}\nnew ResizeObserver(reportHeight).observe(document.body);window.addEventListener('load',reportHeight);setTimeout(reportHeight,500);\n$('sampleBtn').onclick=()=>{\n if(rows.length){\n  const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));\n  selected=pairMode?new Set(keys.length?[keys[0]]:[]):new Set($('groupBy').value==='Store'?keys:keys.slice(0,6));\n  renderSeriesButtons(keys);renderChart();\n } else {\n  $('status').textContent='请先选择你的 Excel 文件。';\n }\n};\n\nfunction moveMachineGroup(step){\n const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));if(!keys.length)return;\n const current=keys.findIndex(k=>selected.has(k));\n const next=current<0?(step>0?0:keys.length-1):(current+step+keys.length)%keys.length;\n const key=keys[next];\n if(pairMode)selected=new Set([key]);\n else selected=new Set([key]);\n renderSeriesButtons(keys);renderChart();\n}\ndocument.addEventListener('keydown',e=>{\n if(!e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;\n if(e.key===','||e.code==='Comma'){e.preventDefault();moveMachineGroup(-1);}\n else if(e.key==='.'||e.code==='Period'){e.preventDefault();moveMachineGroup(1);}\n});\n<\/script>\n</body></html>";
-function ensureExcelChartFrameLoaded(){
- const frame=document.getElementById('excelChartFrame');
- if(!frame||frame.dataset.floraLoaded==='1')return;
- frame.dataset.floraLoaded='1';
- frame.addEventListener('load',sendOrdersToExcelChart,{once:true});
- // XLSX、Chart.js、JSZip等依赖只在用户首次打开Excel分析页时才开始加载。
- frame.srcdoc=integratedExcelChartHTML;
+const chartRoot=document.getElementById('floraClubChartApp').shadowRoot;
+const $=id=>chartRoot.getElementById(id);
+let rows=[], dates=[], chart=null, selected=new Set(), grouped=new Map(), pairMode=false, palette=[];
+let floraOrdersByDateTherapist=new Map(), floraOrdersByDateStore=new Map(), floraTherapists=new Set(), floraJsonFiles=[];
+let controllerOrders=[], includeFloraOrders=false;
+const DEFAULT_THERAPIST_REMARK_MAP={"ella":"adela","gui":"adela","apphia":"anna","phoebe":"kitty","oliver":"kitty","delia":"ding","hilda":"coka","poppy":"truda","maggie":"t"};
+const THERAPIST_REMARK_MAP_KEY='flora.remarkTherapistMap.v1';
+let activeTherapistRemarkMap={...DEFAULT_THERAPIST_REMARK_MAP};
+function loadTherapistRemarkMap(){
+ try{const saved=localStorage.getItem(THERAPIST_REMARK_MAP_KEY);if(saved){const parsed=JSON.parse(saved);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))return parsed;}}catch(e){}
+ return {...DEFAULT_THERAPIST_REMARK_MAP};
 }
+function setTherapistRemarkMapText(value){$('therapistMapping').value=JSON.stringify(value,null,2);}
+function parseTherapistRemarkMap(){
+ const parsed=JSON.parse($('therapistMapping').value||'{}');
+ if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('JSON 顶层必须是对象，例如 {"ella":"adela"}。');
+ const clean={};
+ Object.entries(parsed).forEach(([from,to])=>{
+  const source=String(from??'').trim(),target=String(to??'').trim();
+  if(source&&target)clean[source]=target;
+ });
+ if(!Object.keys(clean).length)throw new Error('对照表不能为空，请至少保留一组关键词与标准姓名。');
+ return clean;
+}
+function applyTherapistRemarkMap(showMessage=true){
+ try{
+  const map=parseTherapistRemarkMap();
+  activeTherapistRemarkMap=map;
+  try{localStorage.setItem(THERAPIST_REMARK_MAP_KEY,JSON.stringify(map));}catch(e){}
+  if(rows.length)buildSeries();
+  if(showMessage)$('status').textContent=`已应用 JSON 对照表：${Object.keys(map).length} 组映射。`;
+  return true;
+ }catch(err){$('status').textContent='JSON 对照表无效：'+(err.message||err);return false;}
+}
+activeTherapistRemarkMap=loadTherapistRemarkMap();
+setTherapistRemarkMapText(activeTherapistRemarkMap);
+
+const colors=['#2563eb','#dc2626','#059669','#9333ea','#d97706','#0891b2','#db2777','#4f46e5','#65a30d','#ea580c','#0f766e','#7c3aed','#be123c','#0284c7','#a16207','#475569'];
+function colorFor(i){return colors[i%colors.length]}
+function isNumeric(v){return v!==null&&v!==undefined&&v!==''&&String(v).trim()!==''&&Number.isFinite(Number(v))}
+function cleanKey(v){return v===null||v===undefined||String(v).trim()===''?'（空白）':String(v).trim()}
+function validDataRow(r){
+ const store=String(r.Store??'').trim();
+ if(!store) return false;
+ if(/小计|合计|说明/.test([store,r.Machine,r.Name].join(' '))) return false;
+ return dates.some(d=>isNumeric(r[d]));
+}
+function parseWorkbook(wb, mode='overwrite'){
+ const sheet=wb.Sheets[wb.SheetNames[0]];
+ const data=XLSX.utils.sheet_to_json(sheet,{defval:null,raw:true});
+ if(!data.length) throw new Error('第一张工作表没有可读取的数据。');
+ const keys=Object.keys(data[0]);
+ const incomingDates=keys.filter(k=>/^\d{1,2}月\d{1,2}日$/.test(String(k).trim()));
+ const isoDates=keys.filter(k=>/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(String(k).trim()));
+ const englishDates=keys.filter(k=>/^(?:\d{1,2}\s+[A-Za-z]{3,9}|[A-Za-z]{3,9}\s+\d{1,2})$/.test(String(k).trim()) && !/^(?:7-day sum|weekly distinct)$/i.test(String(k).trim()));
+ const fileDates=incomingDates.length?incomingDates:(isoDates.length?isoDates:englishDates);
+ if(!fileDates.length) throw new Error('没有识别到日期列。支持“10月5日”、“2026-10-05”或“19 Oct”格式的日期表头。');
+ const nonDateKeys=keys.filter(k=>!fileDates.includes(k));
+ const incomingRows=data.filter(r=>{
+  const store=String(r.Store??'').trim();
+  if(!store) return false;
+  if(/小计|合计|说明/.test([store,r.Machine,r.Name].join(' '))) return false;
+  return fileDates.some(d=>isNumeric(r[d]));
+ });
+ if(!incomingRows.length) throw new Error('识别到日期列，但没有包含数字数据的明细行。');
+
+ if(mode==='overwrite' || !rows.length){
+  rows=incomingRows.map(r=>({...r}));
+  dates=[...fileDates];
+ } else {
+  const allDates=new Set([...dates,...fileDates]);
+  const dateSortValue=d=>{
+   let m=String(d).match(/^(\d{1,2})月(\d{1,2})日$/);
+   if(m)return Number(m[1])*100+Number(m[2]);
+   m=String(d).match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+   if(m)return Number(m[1])*10000+Number(m[2])*100+Number(m[3]);
+   m=String(d).trim().match(/^(\d{1,2})\s+([A-Za-z]{3,9})$/)||String(d).trim().match(/^([A-Za-z]{3,9})\s+(\d{1,2})$/);
+   if(m){const day=/^\d+$/.test(m[1])?Number(m[1]):Number(m[2]),mon=(/^\d+$/.test(m[1])?m[2]:m[1]).slice(0,3).toLowerCase();const months={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};if(months[mon])return months[mon]*100+day;}
+   return Number.MAX_SAFE_INTEGER;
+  };
+  dates=[...allDates].sort((a,b)=>dateSortValue(a)-dateSortValue(b)||String(a).localeCompare(String(b),'zh',{numeric:true}));
+  const dimensions=[...new Set([...Object.keys(rows[0]||{}),...nonDateKeys])].filter(k=>!dates.includes(k));
+  const makeId=r=>dimensions.map(k=>`${k}:${String(r[k]??'').trim()}`).join('|');
+  const map=new Map(rows.map((r,i)=>[makeId(r),i]));
+  incomingRows.forEach(incoming=>{
+   const id=makeId(incoming);
+   let targetIndex=map.get(id);
+   if(targetIndex===undefined){
+    const fresh={};
+    dimensions.forEach(k=>fresh[k]=incoming[k]??null);
+    dates.forEach(d=>fresh[d]=null);
+    rows.push(fresh);targetIndex=rows.length-1;map.set(id,targetIndex);
+   }
+   const target=rows[targetIndex];
+   dimensions.forEach(k=>{if((target[k]===null||target[k]===undefined||target[k]==='')&&incoming[k]!==undefined)target[k]=incoming[k];});
+   fileDates.forEach(d=>{
+    const v=incoming[d];
+    if(v!==null&&v!==undefined&&String(v).trim()!=='')target[d]=v;
+   });
+  });
+  rows.forEach(r=>dates.forEach(d=>{if(r[d]===undefined)r[d]=null;}));
+ }
+ selected.clear();
+ buildSeries();
+ $('empty').style.display='none';
+ $('status').textContent=`载入成功：${wb.SheetNames[0]} · 当前共 ${rows.length} 条记录 · ${dates.length} 个日期。${mode==='append'?'（已追加/合并数据）':'（已覆盖旧数据）'}`;
+}
+function buildSeries(){
+ const field=$('groupBy').value;
+ pairMode=field==='Machine';
+ grouped=new Map();
+ if(pairMode){
+  // One machine button; its lines are the distinct Remark values for that machine.
+  rows.forEach(r=>{
+   const machine=cleanKey(r.Machine), remark=cleanKey(r.Remark);
+   const key=machine;
+   if(!grouped.has(key))grouped.set(key,{});
+   const pair=grouped.get(key);
+   if(!pair[remark])pair[remark]=dates.map(()=>null);
+   dates.forEach((d,i)=>{if(isNumeric(r[d]))pair[remark][i]=(pair[remark][i]===null?0:pair[remark][i])+Number(r[d]);});
+  });
+ }else{
+  rows.forEach(r=>{
+   const key=cleanKey(r[field]);
+   if(!grouped.has(key))grouped.set(key,dates.map(()=>null));
+   const arr=grouped.get(key);
+   dates.forEach((d,i)=>{if(isNumeric(r[d]))arr[i]=(arr[i]===null?0:arr[i])+Number(r[d]);});
+  });
+ }
+ const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));
+ if(pairMode){selected=new Set(keys.length?[keys[0]]:[]);}
+ else if(!selected.size || !keys.some(k=>selected.has(k))){selected=new Set(field==='Store'?keys:keys.slice(0,6));}
+ else {selected=new Set([...selected].filter(k=>grouped.has(k)));if(!selected.size)selected=new Set(field==='Store'?keys:keys.slice(0,6));}
+ renderSeriesButtons(keys); renderExcelChart();
+}
+function renderSeriesButtons(keys){
+ const box=$('seriesList');box.innerHTML='';
+ keys.forEach((key,i)=>{
+  const b=document.createElement('button');b.className='series-btn'+(selected.has(key)?' active':'');
+  if(pairMode){
+   const remarks=Object.keys(grouped.get(key)||{}).sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));
+   const swatches=remarks.slice(0,2).map((name,j)=>`<span class="dot" style="background:${pairColor(i,j)}"></span>`).join('');
+   b.innerHTML=swatches+'<span></span>';b.lastElementChild.textContent=key;
+   b.title=`点击切换 ${key}；包含 Remark：${remarks.join(' / ')}`;
+  }else{b.innerHTML=`<span class="dot" style="background:${colorFor(i)}"></span><span></span>`;b.lastElementChild.textContent=key;}
+  b.onclick=()=>{if(pairMode){selected=new Set([key]);}else{selected.has(key)?selected.delete(key):selected.add(key);}renderSeriesButtons(keys);renderExcelChart();};box.appendChild(b);
+ });
+ $('seriesCount').textContent=pairMode?`${selected.size ? 1 : 0} / ${keys.length} 个机器分组已显示（一次显示一组；Ctrl+, 上一组，Ctrl+. 下一组）`:`${selected.size} / ${keys.length} 条折线已显示`;
+}
+function pairColor(groupIndex,lineIndex){
+ const pairPalettes=[['#2563eb','#f97316'],['#059669','#db2777'],['#7c3aed','#ca8a04'],['#0891b2','#e11d48'],['#4f46e5','#65a30d'],['#0f766e','#c026d3'],['#1d4ed8','#b45309'],['#047857','#be123c']];
+ return pairPalettes[groupIndex%pairPalettes.length][lineIndex%2] || colorFor(groupIndex+lineIndex);
+}
+const endpointLabels={id:'endpointLabels',afterDatasetsDraw(c){
+ const ctx=c.ctx;ctx.save();ctx.font='500 10px -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif';
+ c.data.datasets.forEach((ds,di)=>{
+  if(!c.isDatasetVisible(di))return;
+  const meta=c.getDatasetMeta(di);let idx=-1;
+  for(let j=ds.data.length-1;j>=0;j--){const v=ds.data[j];if(v!==null&&v!==undefined&&Number.isFinite(Number(v))){idx=j;break;}}
+  if(idx<0||!meta.data[idx])return;
+  const pt=meta.data[idx], label=ds.endLabel||ds.label;const text=String(label);
+  ctx.fillStyle=ds.borderColor;ctx.textAlign='left';ctx.textBaseline='middle';
+  let x=pt.x+7,y=pt.y;
+  const area=c.chartArea;y=Math.max(area.top+8,Math.min(area.bottom-8,y));
+  if(x+ctx.measureText(text).width>area.right+70)x=pt.x-ctx.measureText(text).width-7;
+  ctx.fillText(text,x,y);
+ });ctx.restore();
+}};
+
+function normalizeName(v){return String(v??'').trim().replace(/\s+/g,'').toLocaleLowerCase();}
+function parseJsonDate(v){
+ const raw=v===null||v===undefined?'':String(v).trim();if(!raw)return null;
+ let m=raw.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:[T\s].*)?$/);
+ if(m)return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+ m=raw.match(/^(\d{1,2})月(\d{1,2})日$/);
+ if(m)return `${new Date().getFullYear()}-${String(m[1]).padStart(2,'0')}-${String(m[2]).padStart(2,'0')}`;
+ m=raw.match(/^(\d{1,2})\s+([A-Za-z]{3,9})$/)||raw.match(/^([A-Za-z]{3,9})\s+(\d{1,2})$/);
+ if(m){const day=/^\d+$/.test(m[1])?Number(m[1]):Number(m[2]),mon=(/^\d+$/.test(m[1])?m[2]:m[1]).slice(0,3).toLowerCase();const months={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};if(months[mon])return `${new Date().getFullYear()}-${String(months[mon]).padStart(2,'0')}-${String(day).padStart(2,'0')}`;}
+ if(/^\d{10,13}$/.test(raw)){const n=Number(raw),d=new Date(raw.length===13?n:n*1000);if(!Number.isNaN(d.getTime()))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+ return null;
+}
+function dateKeyVariants(dateLabel){
+ let m=String(dateLabel).match(/^(\d{1,2})月(\d{1,2})日$/);
+ if(m)return [`${new Date().getFullYear()}-${String(m[1]).padStart(2,'0')}-${String(m[2]).padStart(2,'0')}`,`${Number(m[1])}月${Number(m[2])}日`];
+ m=String(dateLabel).match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+ if(m)return [`${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`,`${Number(m[2])}月${Number(m[3])}日`];
+ m=String(dateLabel).trim().match(/^(\d{1,2})\s+([A-Za-z]{3,9})$/)||String(dateLabel).trim().match(/^([A-Za-z]{3,9})\s+(\d{1,2})$/);
+ if(m){const day=/^\d+$/.test(m[1])?Number(m[1]):Number(m[2]),mon=(/^\d+$/.test(m[1])?m[2]:m[1]).slice(0,3).toLowerCase();const months={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};if(months[mon])return [`${new Date().getFullYear()}-${String(months[mon]).padStart(2,'0')}-${String(day).padStart(2,'0')}`,`${day} ${m[1]===String(day)?m[2]:m[1]}`];}
+ return [dateLabel];
+}
+function findRecordsDeep(root){
+ const found=[],seen=new WeakSet();
+ const dateKeys=['date','orderDate','serviceDate','workDate','day','日期','订单日期','服务日期','日期时间','createdAt','created_at','timestamp','time'];
+ const therapistKeys=['therapist','therapistName','therapist_name','staff','staffName','staff_name','masseur','masseurName','provider','worker','sales','salesname','salesName','理疗师','理疗师名称','技师','技师名称','员工','员工姓名'];
+ const storeCodeKeys=['shopCode','storeCode','store','Store','店铺编号','门店编号']; const storeNameKeys=['shopName','storeName','门店','店铺名称'];
+ const orderMarkers=['salesname','orderId','order_id','orderNo','orderNumber','订单号','salesName','price','duration','服务项目','customer','客户','guest','id'];
+ function walk(node,inheritedDate=null){
+  if(!node||typeof node!=='object'||seen.has(node))return;seen.add(node);
+  if(Array.isArray(node)){node.forEach(v=>walk(v,inheritedDate));return;}
+  const entries=Object.entries(node);
+  const lookup=aliases=>{for(const [k,v] of entries)if(aliases.includes(k)&&v!==null&&v!==undefined&&String(v).trim()!=='')return v;return null;};
+  const date=parseJsonDate(lookup(dateKeys))||inheritedDate;
+  const therapist=lookup(therapistKeys);
+  const storeCode=lookup(storeCodeKeys); const storeName=lookup(storeNameKeys);
+  const hasOrderMarker=entries.some(([k,v])=>orderMarkers.includes(k)&&v!==null&&v!==undefined&&String(v).trim()!=='');
+  const hasNested=entries.some(([,v])=>v&&typeof v==='object');
+  if(date&&therapist&&(hasOrderMarker||(!hasNested&&entries.length>=2)))found.push({date,therapist:String(therapist).trim(),storeCode:storeCode==null?'':String(storeCode).trim(),storeName:storeName==null?'':String(storeName).trim()});
+  for(const [k,v] of entries){if(v&&typeof v==='object')walk(v,parseJsonDate(k)||date);}
+ }
+ walk(root,null);return found;
+}
+function getTherapistMapping(){
+ const map=new Map();
+ Object.entries(activeTherapistRemarkMap||{}).forEach(([from,to])=>{const key=normalizeName(from);if(key&&normalizeName(to))map.set(key,String(to).trim());});
+ return map;
+}
+function hasEnglishNameInText(text, name){
+ // 英文名必须是完整英文词：左/右不能紧邻英文字母；中文或标点可以紧邻。
+ // 因此“denise”不会命中“ni”，但“ni妮”“你好nI哎呀”会命中“ni”。
+ const needle=String(name??'').trim();if(!needle)return false;
+ const escaped=needle.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const pattern=new RegExp('(^|[^a-z])'+escaped+'(?=$|[^a-z])','i');
+ return pattern.test(String(text??''));
+}
+function mappedTherapistNamesForRows(groupRows){
+ // 每张图最多选一个 JSON 理疗师：优先使用对照表；无对照命中时再做自动完整英文名匹配。
+ const map=getTherapistMapping();
+ const haystacks=groupRows.flatMap(r=>Object.entries(r).map(([k,v])=>`${k} ${v??''}`)).filter(Boolean);
+ const mappingHits=[];
+ for(const [source,target] of map){
+  if(!normalizeName(source)||!normalizeName(target))continue;
+  if(haystacks.some(value=>hasEnglishNameInText(value,source)))mappingHits.push({source,target:String(target).trim(),length:source.length});
+ }
+ if(mappingHits.length){mappingHits.sort((a,b)=>b.length-a.length);return [mappingHits[0].target];}
+ const autoHits=[];
+ for(const therapist of floraTherapists){if(haystacks.some(value=>hasEnglishNameInText(value,therapist)))autoHits.push(String(therapist).trim());}
+ if(!autoHits.length)return [];
+ autoHits.sort((a,b)=>b.length-a.length);return [autoHits[0]];
+}
+function mappedTherapistNamesForMachine(machineName, remarks){
+ return mappedTherapistNamesForRows(rows.filter(r=>normalizeName(r.Machine)===normalizeName(machineName)));
+}
+function getStoreOrderCount(dateLabel,storeKey){
+ const variants=dateKeyVariants(dateLabel),target=normalizeStoreKey(storeKey);let total=0,storeExists=false;
+ for(const [key,count] of floraOrdersByDateStore){const [date,store]=key.split('|||');if(normalizeStoreKey(store)===target){storeExists=true;if(variants.includes(date))total+=count;}}
+ return storeExists?total:null;
+}
+function normalizeStoreKey(v){return String(v??'').trim().toLocaleLowerCase().replace(/号店$/,'').replace(/店$/,'').replace(/^0+(?=\d)/,'');}
+function addGenericOrderCountDataset(groupKey,groupRows){
+ if(!floraOrdersByDateTherapist.size)return null;
+ const matchedNames=mappedTherapistNamesForRows(groupRows).filter(name=>floraTherapists.has(name)||[...floraTherapists].some(n=>normalizeName(n)===normalizeName(name)));
+ if(!matchedNames.length)return null;
+ const name=matchedNames[0],values=dates.map(d=>getOrderCount(d,[name]));
+ return {label:`${name}订单数`,endLabel:`${name}订单数`,data:values,borderColor:'#65758b',backgroundColor:'#65758b',borderWidth:1.8,borderDash:[5,4],pointRadius:2,pointHoverRadius:4,tension:.2,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey};
+}
+function addStoreOrderCountDataset(storeKey){
+ if(!floraOrdersByDateStore.size)return null;
+ const values=dates.map(d=>getStoreOrderCount(d,storeKey));
+ return {label:`${storeKey}店订单总数`,endLabel:'当日订单总数',data:values,borderColor:'#65758b',backgroundColor:'#65758b',borderWidth:1.8,borderDash:[5,4],pointRadius:2,pointHoverRadius:4,tension:.2,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey:storeKey};
+}
+
+function getOrderCount(dateLabel,therapistNames){
+ const variants=dateKeyVariants(dateLabel),targets=new Set(therapistNames.map(normalizeName).filter(Boolean));if(!targets.size)return null;
+ let total=0,matched=false;
+ for(const [key,count] of floraOrdersByDateTherapist){const [date,therapist]=key.split('|||');if(variants.includes(date)&&targets.has(therapist)){total+=count;matched=true;}}
+ return matched?total:0;
+}
+function machineTherapistName(machine){
+ // Machine 名称可能是“Adela贵”这类设备名；仅取开头的英文/数字名称作为备用匹配名。
+ const m=String(machine??'').trim().match(/^([a-z][a-z0-9._-]*)/i);
+ return m?m[1].trim():'';
+}
+function addOrderCountDataset(groupKey,machineIndex,remarks){
+ if(!floraOrdersByDateTherapist.size)return null;
+ const mappedNames=mappedTherapistNamesForMachine(groupKey,remarks);
+ const available=new Set([...floraTherapists].map(normalizeName));
+ const matchedNames=mappedNames.filter(name=>available.has(normalizeName(name)));
+ if(!matchedNames.length)return null;
+ const values=dates.map(d=>getOrderCount(d,matchedNames));
+ const displayName=matchedNames.length===1?matchedNames[0]:matchedNames.join('、');
+ const orderLabel=`${displayName}订单数`;
+ return {label:orderLabel,endLabel:orderLabel,data:values,borderColor:'#111827',backgroundColor:'#111827',borderWidth:2.5,borderDash:[7,4],pointRadius:3,pointHoverRadius:5,tension:.22,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey};
+}
+
+function renderExcelChart(){
+ const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));let sets=[];
+ if(pairMode){keys.filter(k=>selected.has(k)).forEach(k=>{
+  const remarks=Object.keys(grouped.get(k)||{}).sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));
+  remarks.forEach((remark,i)=>sets.push({label:remark,groupKey:k,endLabel:remark,data:grouped.get(k)[remark],borderColor:pairColor(keys.indexOf(k),i),backgroundColor:pairColor(keys.indexOf(k),i),borderWidth:2.4,pointRadius:2.4,pointHoverRadius:4,tension:.22,spanGaps:false}));
+  const orderSet=includeFloraOrders?addOrderCountDatasetForMachine(k,remarks):null;if(orderSet)sets.push(orderSet);
+ });}
+ else {
+  const selectedKeys=keys.filter(k=>selected.has(k));
+  selectedKeys.forEach(k=>sets.push({label:k,endLabel:k,data:grouped.get(k),borderColor:colorFor(keys.indexOf(k)),backgroundColor:colorFor(keys.indexOf(k)),borderWidth:2,pointRadius:2.2,pointHoverRadius:4,tension:.22,spanGaps:false}));
+  // 单条广告系列时才叠加订单线；Store 取 JSON 中该店铺每日总订单数，其他分类按该系列相关行匹配理疗师。
+  if(includeFloraOrders && selectedKeys.length===1){
+   const key=selectedKeys[0];
+   if($('groupBy').value==='Store'){
+    const storeSet=addStoreOrderCountDataset(key);if(storeSet)sets.push(storeSet);
+   }else{
+    const groupRows=rows.filter(r=>cleanKey(r[$('groupBy').value])===key);
+    const orderSet=addGenericOrderCountDataset(key,groupRows);if(orderSet)sets.push(orderSet);
+   }
+  }
+ }
+ if(chart)chart.destroy();
+ chart=new Chart($('chart'),{type:'line',data:{labels:dates,datasets:sets},plugins:[endpointLabels],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{right:78,top:3}},interaction:{mode:'index',intersect:false},elements:{line:{capBezierPoints:true},point:{hitRadius:7}},plugins:{legend:{display:true,position:'bottom',labels:{color:'#9aa4b3',font:{size:10,weight:'400'},usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:9,generateLabels(c){return Chart.defaults.plugins.legend.labels.generateLabels(c).map(item=>{const ds=c.data.datasets[item.datasetIndex];item.text=ds.label;return item;});}},onClick(e,item,legend){if(!pairMode){Chart.defaults.plugins.legend.onClick(e,item,legend);return;}const clicked=legend.chart.data.datasets[item.datasetIndex];if(clicked?.isOrderCount){const i=item.datasetIndex;legend.chart.setDatasetVisibility(i,!legend.chart.isDatasetVisible(i));legend.chart.update();return;}const key=clicked?.groupKey;if(!key)return;const matching=[];legend.chart.data.datasets.forEach((ds,i)=>{if(ds.groupKey===key&&!ds.isOrderCount)matching.push(i);});const shouldShow=matching.some(i=>!legend.chart.isDatasetVisible(i));matching.forEach(i=>legend.chart.setDatasetVisibility(i,shouldShow));legend.chart.update();}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y===null?'无数据':c.parsed.y}`}}},scales:{x:{ticks:{color:'#929cad',font:{size:10},maxRotation:0,autoSkip:true},title:{display:false},grid:{color:'#edf1f6'}},y:{beginAtZero:true,title:{display:false},ticks:{precision:0,color:'#929cad',font:{size:10}},grid:{color:'#edf1f6'}},yOrders:{type:'linear',display:sets.some(ds=>ds.isOrderCount),position:'right',beginAtZero:true,title:{display:false},ticks:{precision:0,color:'#929cad',font:{size:10}},grid:{drawOnChartArea:false}}}}});
+ const categoryTitle=pairMode?'Machine设备分组':$('groupBy').selectedOptions[0].text;
+ const seriesTitle=pairMode?keys.filter(k=>selected.has(k)).join('、'):sets.filter(ds=>!ds.isOrderCount).map(ds=>ds.label).join('、');
+ $('chartTitle').textContent=`每日数据趋势 · ${categoryTitle}${seriesTitle?' · '+seriesTitle:''}`;
+ $('chartSubtitle').textContent=`底部图例对应每一条不同颜色的折线 · ${dates[0]} 至 ${dates[dates.length-1]}`;
+ $('empty').style.display=sets.length?'none':'flex';if(!sets.length)$('empty').textContent='没有选中任何系列，请点击下方系列按钮。';
+}
+function addOrderCountDatasetForMachine(groupKey,remarks){
+ if(!floraOrdersByDateTherapist.size)return null;
+ const mappedNames=mappedTherapistNamesForMachine(groupKey,remarks);
+ const matchedNames=mappedNames.filter(name=>[...floraTherapists].some(n=>normalizeName(n)===normalizeName(name)));
+ if(!matchedNames.length)return null;
+ const name=matchedNames[0],values=dates.map(d=>getOrderCount(d,[name]));
+ return {label:`${name}订单数`,endLabel:`${name}订单数`,data:values,borderColor:'#65758b',backgroundColor:'#65758b',borderWidth:1.8,borderDash:[5,4],pointRadius:2,pointHoverRadius:4,tension:.2,spanGaps:false,yAxisID:'yOrders',isOrderCount:true,groupKey};
+}
+$('excelFile').addEventListener('change',async e=>{
+ const files=[...e.target.files];if(!files.length)return;
+ let mode=files.length>1?'append':'overwrite';
+ if(rows.length&&files.length===1){
+  const choice=await new Promise(resolve=>{
+   const modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;background:#10182888;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px';
+   modal.innerHTML='<div style="background:white;border-radius:14px;padding:24px;max-width:420px;width:100%;box-shadow:0 10px 40px #0003"><h3 style="margin-top:0">如何处理上传的数据？</h3><p style="color:#667085">请选择覆盖现有数据，或追加日期数据。</p><div style="display:flex;gap:12px;justify-content:flex-end"><button data-choice="cancel">取消</button><button data-choice="overwrite" style="background:#dc2626;color:white;border-color:#dc2626">覆盖</button><button data-choice="append" style="background:#2457d6;color:white;border-color:#2457d6">追加</button></div></div>';
+   modal.addEventListener('click',ev=>{const c=ev.target.dataset.choice;if(c){modal.remove();resolve(c);}});document.body.appendChild(modal);
+  });
+  if(choice==='cancel'){$('status').textContent='已取消上传，现有图表数据保持不变。';e.target.value='';return;}mode=choice;
+ }
+ try{
+  $('status').textContent=`正在读取 ${files.length} 个 Excel 文件…`;
+  if(mode==='overwrite'){rows=[];dates=[];selected.clear();}
+  for(let i=0;i<files.length;i++){
+   $('status').textContent=`正在读取第 ${i+1}/${files.length} 个文件：${files[i].name}`;
+   const wb=XLSX.read(await files[i].arrayBuffer(),{type:'array'});parseWorkbook(wb,mode==='overwrite'&&i===0?'overwrite':'append');
+  }
+  $('status').textContent=`上传完成：处理 ${files.length} 个文件；当前共 ${rows.length} 条记录、${dates.length} 个日期。${mode==='append'?'（追加/合并）':'（覆盖）'}`;
+ }catch(err){$('status').textContent='读取失败：'+(err.message||err);$('empty').style.display=rows.length?'none':'flex';$('empty').textContent='无法读取该文件';}
+ e.target.value='';
+});
+
+function clearFloraOrderMaps(){floraOrdersByDateTherapist.clear();floraOrdersByDateStore.clear();floraTherapists.clear();floraJsonFiles=[];}
+function setControllerOrders(incoming){
+ controllerOrders=Array.isArray(incoming)?incoming:[];
+ clearFloraOrderMaps();
+ if(includeFloraOrders)populateFloraOrderMaps();
+ if(rows.length)buildSeries();
+}
+window.setFloraChartControllerOrders=setControllerOrders;
+function populateFloraOrderMaps(){
+ clearFloraOrderMaps();
+ controllerOrders.forEach(o=>{
+  if(!o||o.status==='canceled'||/book/i.test(String(o.sales||'')))return;
+  const date=parseJsonDate(o.date); const therapist=String(o.sales||'').replace(/book/ig,'').trim();
+  if(!date||!therapist)return;
+  const key=`${date}|||${normalizeName(therapist)}`;
+  floraOrdersByDateTherapist.set(key,(floraOrdersByDateTherapist.get(key)||0)+1);floraTherapists.add(therapist);
+  const store=o.shopCode||o.shopName||'';
+  if(store){const skey=`${date}|||${String(store).trim()}`;floraOrdersByDateStore.set(skey,(floraOrdersByDateStore.get(skey)||0)+1);}
+ });
+}
+$('includeFloraOrders').addEventListener('change',e=>{
+ includeFloraOrders=!!e.target.checked;
+ if(includeFloraOrders)populateFloraOrderMaps();else clearFloraOrderMaps();
+ if(rows.length)buildSeries();
+ $('status').textContent=includeFloraOrders?'已启用当前 Flora 控制台订单数据叠加（排除预约与已取消订单）。':'已关闭 Flora 控制台订单数折线。';
+});
+function clearExcelData(ask=true){
+ if(!rows.length){$('excelFile').value='';if(ask)$('status').textContent='当前没有已载入的 Excel 数据。';return;}
+ if(ask){const ok=confirm('确定清除当前所有 Excel 数据和图表吗？当前 Flora 控制台订单数据不会被删除。');if(!ok)return;}
+ rows=[];dates=[];selected.clear();grouped.clear();pairMode=$('groupBy').value==='Machine';
+ $('excelFile').value='';
+ if(chart){chart.destroy();chart=null;}
+ $('seriesList').innerHTML='<span class="small">上传文件后，这里会显示可切换的系列按钮。</span>';
+ $('seriesCount').textContent='尚未载入数据';
+ $('chartTitle').textContent=pairMode?'每日数据趋势 · Machine设备分组':`每日数据趋势 · ${$('groupBy').selectedOptions[0].text}`;
+ $('chartSubtitle').textContent='等待上传 Excel 文件';
+ $('empty').textContent='请先上传 Excel 文件';$('empty').style.display='flex';
+ $('status').textContent='已清除 Excel 数据与图表；Flora 控制台订单数据保留。';
+}
+$('clearExcelBtn').onclick=()=>clearExcelData(true);
+$('applyMappingBtn').onclick=()=>applyTherapistRemarkMap(true);
+$('importMappingBtn').onclick=()=>$('mappingJsonFile').click();
+$('mappingJsonFile').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{const text=await file.text();const parsed=JSON.parse(text);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('JSON 顶层必须是对象。');
+  setTherapistRemarkMapText(parsed);if(!applyTherapistRemarkMap(false))throw new Error($('status').textContent);
+  $('status').textContent=`已导入并应用 ${Object.keys(parseTherapistRemarkMap()).length} 组 Remark ↔ Flora 对照。`;
+ }catch(err){$('status').textContent='导入失败：'+(err.message||err);}finally{e.target.value='';}
+});
+$('exportMappingBtn').onclick=()=>{
+ try{const map=parseTherapistRemarkMap();const blob=new Blob([JSON.stringify(map,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='FloraRemarkTherapistMap.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);$('status').textContent=`已导出 ${Object.keys(map).length} 组对照表 JSON。`;
+ }catch(err){$('status').textContent='导出失败：'+(err.message||err);}
+};
+
+$('groupBy').addEventListener('change',()=>{if(rows.length){selected.clear();buildSeries();}});
+$('allBtn').onclick=()=>{const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));selected=pairMode?new Set(keys.length?[keys[0]]:[]):new Set(keys);renderSeriesButtons(keys);renderExcelChart();};
+$('noneBtn').onclick=()=>{selected.clear();renderSeriesButtons([...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true})));renderExcelChart();};
+$('topBtn').onclick=()=>{const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));selected=new Set(keys.slice(0,pairMode?1:6));renderSeriesButtons(keys);renderExcelChart();};
+$('downloadPng').onclick=()=>{if(!chart)return;const a=document.createElement('a');a.href=chart.toBase64Image();a.download='excel-trend.png';a.click();};
+async function exportAllSeries(){
+ if(!rows.length||!grouped.size){$('status').textContent='请先载入 Excel 数据。';return;}
+ if(!window.JSZip){$('status').textContent='组图导出组件加载失败，请检查网络后重试。';return;}
+ const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));
+ const items=[];
+ for(let ki=0;ki<keys.length;ki++){
+  const key=keys[ki];let datasets=[];
+  if(pairMode){
+   const remarks=Object.keys(grouped.get(key)||{}).sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));
+   remarks.forEach((remark,i)=>datasets.push({label:remark,data:grouped.get(key)[remark].slice(),borderColor:pairColor(ki,i),backgroundColor:pairColor(ki,i),borderWidth:2.2,pointRadius:2.2,pointHoverRadius:4,tension:.22,spanGaps:false}));
+   const orderSet=includeFloraOrders?addOrderCountDatasetForMachine(key,remarks):null;if(orderSet)datasets.push({...orderSet});
+  }else{
+   datasets.push({label:key,data:grouped.get(key).slice(),borderColor:colorFor(ki),backgroundColor:colorFor(ki),borderWidth:2,pointRadius:2.2,pointHoverRadius:4,tension:.22,spanGaps:false});
+  }
+  if(!datasets.length)continue;
+  const canvas=document.createElement('canvas');canvas.width=1500;canvas.height=520;
+  const title=pairMode?`每日数据趋势 · Machine设备分组 · ${key}`:`每日数据趋势 · ${$('groupBy').selectedOptions[0].text} · ${key}`;
+  const temp=new Chart(canvas,{type:'line',data:{labels:dates,datasets},plugins:[endpointLabels],options:{responsive:false,animation:false,maintainAspectRatio:false,layout:{padding:{top:42,right:85,bottom:12,left:16}},interaction:{mode:'index',intersect:false},plugins:{title:{display:true,text:title,color:'#243044',font:{size:20,weight:'bold'},padding:{bottom:18}},legend:{display:true,position:'bottom',labels:{color:'#657084',font:{size:13},usePointStyle:true,padding:16}},tooltip:{enabled:false}},scales:{x:{ticks:{color:'#667085',font:{size:11},maxRotation:0,autoSkip:true},grid:{color:'#edf1f6'}},y:{beginAtZero:true,ticks:{precision:0,color:'#667085'},grid:{color:'#edf1f6'}},yOrders:{type:'linear',display:datasets.some(ds=>ds.isOrderCount),position:'right',beginAtZero:true,grid:{drawOnChartArea:false}}}}});
+  temp.update('none');const data=canvas.toDataURL('image/png');temp.destroy();items.push({name:`${String(ki+1).padStart(2,'0')}_${key.replace(/[\\/:*?"<>|]/g,'_')}.png`,data});
+ }
+ if(!items.length){$('status').textContent='当前分类没有可导出的系列。';return;}
+ const zip=new JSZip();items.forEach(it=>zip.file(it.name,it.data.split(',')[1],{base64:true}));
+ // Compose all series as a single large PNG with one independent coordinate system per series.
+ const combined=document.createElement('canvas');combined.width=1500;combined.height=items.length*520;
+ const ctx=combined.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,combined.width,combined.height);
+ for(let i=0;i<items.length;i++){
+  const img=new Image();img.src=items[i].data;await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;});ctx.drawImage(img,0,i*520,1500,520);
+ }
+ const combinedData=combined.toDataURL('image/png');zip.file('全部系列_独立坐标系合并图.png',combinedData.split(',')[1],{base64:true});
+ $('status').textContent=`正在打包 ${items.length} 张系列图及合并大图…`;
+ const blob=await zip.generateAsync({type:'blob'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='FloraClub_系列组图.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ $('status').textContent=`组图导出完成：${items.length} 张独立 PNG，另含一张全部系列合并图。`;
+}
+$('downloadGroup').onclick=()=>exportAllSeries().catch(err=>{$('status').textContent='组图导出失败：'+(err.message||err);});
+$('sampleBtn').onclick=()=>{
+ if(rows.length){
+  const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));
+  selected=pairMode?new Set(keys.length?[keys[0]]:[]):new Set($('groupBy').value==='Store'?keys:keys.slice(0,6));
+  renderSeriesButtons(keys);renderExcelChart();
+ } else {
+  $('status').textContent='请先选择你的 Excel 文件。';
+ }
+};
+
+function moveMachineGroup(step){
+ const keys=[...grouped.keys()].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}));if(!keys.length)return;
+ const current=keys.findIndex(k=>selected.has(k));
+ const next=current<0?(step>0?0:keys.length-1):(current+step+keys.length)%keys.length;
+ const key=keys[next];
+ if(pairMode)selected=new Set([key]);
+ else selected=new Set([key]);
+ renderSeriesButtons(keys);renderExcelChart();
+}
+document.addEventListener('keydown',e=>{
+ if(!e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+ if(e.key===','||e.code==='Comma'){e.preventDefault();moveMachineGroup(-1);}
+ else if(e.key==='.'||e.code==='Period'){e.preventDefault();moveMachineGroup(1);}
+});
 
 </script>
 
 <div id="timezoneClock" class="container" style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px 14px;padding-top:8px;padding-bottom:12px;margin-top:0;color:var(--gray-400);font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums" title="辅助参考时间；业务计算及轨道红线均以业务时区为准">
-  <span>业务时间 --:-- · Pacific/Auckland</span><span>操作员时间 --:-- · 系统时区</span>
+  <span>业务时间 --:-- · Pacific/Auckland</span><span>操作员时间 --:-- · 系统时区</span><span>version: v377</span>
 </div>
 </body>
 </html>
